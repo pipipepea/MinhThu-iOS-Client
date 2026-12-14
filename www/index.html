@@ -8,26 +8,35 @@
   <link rel="stylesheet" href="./launcher.css" />
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
   <main class="shell">
+    <!-- Compact Top Hero Bar -->
     <header class="hero glass">
       <div class="hero-top">
-        <div>
-          <span class="ver-badge">iOS / iPadOS · v2.9.8 Hybrid</span>
-          <h1>MinhThu 3D Mouse</h1>
-          <p class="sub">Chạm để kết nối tới PC qua LAN hoặc Tailscale VPN · Tự cập nhật giao diện theo PC</p>
+        <div class="hero-brand">
+          <span class="ver-badge">v2.9.9 · OLED</span>
+          <h1>MinhThu 3D</h1>
         </div>
-        <button id="btn-refresh-all" type="button" class="btn-icon" title="Quét lại các PC đã lưu">↻</button>
+        <div class="hero-actions">
+          <div class="cap-pills" id="cap-pills">
+            <span class="cap-pill" id="pill-cap" title="Cầu nối iOS">iOS</span>
+            <span class="cap-pill" id="pill-motion" title="CoreMotion 60Hz">🧭</span>
+            <span class="cap-pill" id="pill-haptic" title="Taptic Engine">📳</span>
+            <span class="cap-pill" id="pill-speech" title="Native Mic vi-VN">🎙️</span>
+            <span class="cap-pill" id="pill-awake" title="KeepAwake">🔒</span>
+          </div>
+          <button id="btn-refresh-all" type="button" class="btn-icon" title="Dò lại các máy tính">↻</button>
+        </div>
       </div>
-      <div class="cap-pills" id="cap-pills">
-        <span class="cap-pill" id="pill-cap">WebView</span>
-        <span class="cap-pill" id="pill-motion">CoreMotion</span>
-        <span class="cap-pill" id="pill-haptic">Taptic</span>
-        <span class="cap-pill" id="pill-awake">KeepAwake</span>
-        <span class="cap-pill" id="pill-speech">Mic iOS</span>
+      <div class="hero-sub-row">
+        <span class="sub">Chạm ô vuông xanh lá để kết nối · Mạng tự cập nhật theo PC</span>
+        <label class="toggle-row">
+          <input type="checkbox" id="chk-auto-connect" />
+          <span>Tự vào PC gần nhất</span>
+        </label>
       </div>
     </header>
 
+    <!-- Auto-Connect Banner -->
     <section id="auto-banner" class="auto-banner glass" hidden>
       <div class="auto-text">
         <strong id="auto-label">Đang tự động kết nối...</strong>
@@ -36,28 +45,39 @@
       <button id="btn-cancel-auto" type="button" class="btn-danger-sm">Hủy</button>
     </section>
 
-    <section class="glass card">
-      <div class="card-hdr">
-        <h2>Danh sách Máy tính (PC)</h2>
-        <label class="toggle-row">
-          <input type="checkbox" id="chk-auto-connect" />
-          <span>Tự vào PC gần nhất</span>
-        </label>
-      </div>
-      <div id="pc-list" class="pc-list"></div>
+    <!-- 2-Column Square PC Grid -->
+    <section class="grid-section">
+      <div id="pc-list" class="pc-grid"></div>
     </section>
 
-    <section class="glass card">
-      <h2>Thêm / Kết nối nhanh PC mới</h2>
+    <!-- Compact Hardware Test Bar -->
+    <section class="glass hw-card">
+      <div class="native-btns">
+        <button type="button" id="btn-test-haptic" class="btn-ghost">📳 Rung</button>
+        <button type="button" id="btn-test-motion" class="btn-ghost">🧭 Gyro</button>
+        <button type="button" id="btn-test-speech" class="btn-ghost">🎙️ Mic (vi-VN)</button>
+      </div>
+      <div id="native-diag" class="diag-box">Sẵn sàng kiểm tra Taptic, CoreMotion &amp; Mic iOS.</div>
+    </section>
+  </main>
+
+  <!-- Collapsible Bottom-Sheet Modal for Add / Edit PC -->
+  <div id="modal-add-pc" class="modal-backdrop" hidden>
+    <div class="modal-sheet glass" role="dialog" aria-modal="true" aria-labelledby="modal-pc-title">
+      <div class="modal-hdr">
+        <h2 id="modal-pc-title">Thêm máy tính PC</h2>
+        <button type="button" id="btn-close-modal" class="btn-close-sm" aria-label="Đóng">✕</button>
+      </div>
       <form id="frm-add-pc" class="form-grid" autocomplete="off">
+        <input id="inp-pc-edit-id" type="hidden" value="" />
         <label class="field">
-          <span>Tên gợi nhớ</span>
-          <input id="inp-pc-name" type="text" placeholder="VD: PC Nhà (LAN) hoặc PC Công ty" maxlength="40" />
+          <span>Tên nút hiển thị</span>
+          <input id="inp-pc-name" type="text" placeholder="VD: PC USB, PC Nhà, PC Công ty" maxlength="32" />
         </label>
         <div class="row-2">
           <label class="field flex-1">
             <span>Địa chỉ IP hoặc Link server</span>
-            <input id="inp-pc-host" type="text" placeholder="192.168.1.6 hoặc 100.x.y.z" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+            <input id="inp-pc-host" type="text" placeholder="172.20.10.2 hoặc 192.168.1.6" autocapitalize="off" autocorrect="off" spellcheck="false" required />
           </label>
           <label class="field w-port">
             <span>Cổng</span>
@@ -65,23 +85,16 @@
           </label>
         </div>
         <div class="proto-row">
-          <button type="button" class="proto-btn active" data-proto="http">HTTP :8444 (Nhanh · Gyro gốc OK)</button>
+          <button type="button" class="proto-btn active" data-proto="http">HTTP :8444 (Khuyên dùng)</button>
           <button type="button" class="proto-btn" data-proto="https">HTTPS :8443</button>
         </div>
-        <button type="submit" class="btn-primary">➕ Lưu &amp; Kết nối ngay</button>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-pc" class="btn-danger-sm" hidden>🗑️ Xóa</button>
+          <button type="submit" class="btn-primary flex-1">💾 Lưu &amp; Kết nối ngay</button>
+        </div>
       </form>
-    </section>
-
-    <section class="glass card">
-      <h2>Kiểm tra Phần cứng iOS (Native)</h2>
-      <div class="native-btns">
-        <button type="button" id="btn-test-haptic" class="btn-ghost">📳 Thử rung Taptic</button>
-        <button type="button" id="btn-test-motion" class="btn-ghost">🧭 Kiểm tra CoreMotion</button>
-        <button type="button" id="btn-test-speech" class="btn-ghost">🎙️ Thử Mic (vi-VN)</button>
-      </div>
-      <div id="native-diag" class="diag-box">Sẵn sàng kiểm tra cảm biến &amp; rung phần cứng trên iPhone / iPad.</div>
-    </section>
-  </main>
+    </div>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
   <script src="./launcher.js"></script>

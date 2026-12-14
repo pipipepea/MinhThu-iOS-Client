@@ -49,6 +49,13 @@
       .replace(/"/g, "&quot;");
   }
 
+  function iconForPc(pc) {
+    const h = String(pc?.host || "");
+    if (h.startsWith("172.20.10.")) return "🔌";
+    if (h.startsWith("100.")) return "🌐";
+    return "📶";
+  }
+
   function normalizeTarget(rawHost, rawPort, fallbackProto) {
     let s = String(rawHost || "").trim();
     let proto = fallbackProto === "https" ? "https" : "http";
@@ -77,13 +84,13 @@
   }
 
   function setStatus(id, mode, label) {
-    const card = document.querySelector(`[data-pc-id="${id}"]`);
-    const badge = document.querySelector(`[data-status-id="${id}"]`);
-    if (card) card.classList.toggle("online", mode === "online");
-    if (badge) {
-      badge.className = `pc-status ${mode}`;
-      badge.textContent = label;
+    const tile = document.querySelector(`[data-pc-id="${id}"]`);
+    const lbl = document.querySelector(`[data-status-id="${id}"]`);
+    if (tile) {
+      tile.classList.remove("online", "checking", "offline");
+      if (mode) tile.classList.add(mode);
     }
+    if (lbl) lbl.textContent = label;
   }
 
   async function pingPc(pc, gen) {
@@ -101,8 +108,7 @@
         let hostLabel = "Sẵn sàng";
         try {
           const data = await resp.json();
-          if (data && data.host) hostLabel = `Online · ${data.host}`;
-          else hostLabel = "Online";
+          hostLabel = (data && data.host) ? `Online · ${data.host}` : "Online";
         } catch (_) {
           hostLabel = "Online";
         }
@@ -113,7 +119,7 @@
     finally {
       if (tm) clearTimeout(tm);
     }
-    if (gen === pingGeneration) setStatus(pc.id, "offline", "Chưa thấy PC");
+    if (gen === pingGeneration) setStatus(pc.id, "offline", "Chưa thấy");
     return false;
   }
 
@@ -125,43 +131,94 @@
     window.location.href = buildAppUrl(pc);
   }
 
+  function openPcModal(editPc = null) {
+    const modal = document.getElementById("modal-add-pc");
+    const title = document.getElementById("modal-pc-title");
+    const editIdInp = document.getElementById("inp-pc-edit-id");
+    const nameInp = document.getElementById("inp-pc-name");
+    const hostInp = document.getElementById("inp-pc-host");
+    const portInp = document.getElementById("inp-pc-port");
+    const delBtn = document.getElementById("btn-delete-pc");
+    if (!modal) return;
+
+    if (editPc) {
+      if (title) title.textContent = "Sửa thông tin PC";
+      if (editIdInp) editIdInp.value = editPc.id;
+      if (nameInp) nameInp.value = editPc.name || "";
+      if (hostInp) hostInp.value = editPc.host || "";
+      if (portInp) portInp.value = String(editPc.port || 8444);
+      selectedProto = editPc.proto === "https" ? "https" : "http";
+      if (delBtn) delBtn.hidden = false;
+    } else {
+      if (title) title.textContent = "Thêm máy tính PC mới";
+      if (editIdInp) editIdInp.value = "";
+      if (nameInp) nameInp.value = "";
+      if (hostInp) hostInp.value = "";
+      if (portInp) portInp.value = "8444";
+      selectedProto = "http";
+      if (delBtn) delBtn.hidden = true;
+    }
+
+    document.querySelectorAll(".proto-btn").forEach((b) => {
+      b.classList.toggle("active", (b.getAttribute("data-proto") || "http") === selectedProto);
+    });
+    modal.hidden = false;
+  }
+
+  function closePcModal() {
+    const modal = document.getElementById("modal-add-pc");
+    if (modal) modal.hidden = true;
+  }
+
   function renderPcs() {
     const list = document.getElementById("pc-list");
     if (!list) return;
-    if (!pcs.length) {
-      list.innerHTML = '<div class="diag-box">Chưa có máy tính nào. Hãy nhập IP PC ở khung bên dưới.</div>';
-      return;
-    }
-    list.innerHTML = pcs.map((pc) => `
-      <div class="pc-card" data-pc-id="${esc(pc.id)}">
-        <div class="pc-main">
-          <div class="pc-title-row">
-            <span class="pc-name">${esc(pc.name)}</span>
-            <span class="pc-status" data-status-id="${esc(pc.id)}">Chờ kiểm tra</span>
-          </div>
-          <div class="pc-url">${esc(pc.proto)}://${esc(pc.host)}:${esc(pc.port)}</div>
+
+    const tilesHtml = pcs.map((pc) => `
+      <div class="pc-tile" data-pc-id="${esc(pc.id)}" role="button" tabindex="0">
+        <div class="pc-tile-top">
+          <div class="pc-icon-badge">${iconForPc(pc)}</div>
+          <button type="button" class="btn-tile-edit" data-edit="${esc(pc.id)}" title="Sửa / Xóa PC">✎</button>
         </div>
-        <div class="pc-actions">
-          <button type="button" class="btn-go" data-go="${esc(pc.id)}">Mở</button>
-          <button type="button" class="btn-del" data-del="${esc(pc.id)}" title="Xóa">✕</button>
+        <div class="pc-tile-bottom">
+          <div class="pc-name">${esc(pc.name)}</div>
+          <div class="pc-state-row">
+            <span class="pc-state-dot"></span>
+            <span class="pc-status-label" data-status-id="${esc(pc.id)}">Đang dò...</span>
+          </div>
         </div>
       </div>
     `).join("");
 
-    list.querySelectorAll("[data-go]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const pc = pcs.find((x) => x.id === b.getAttribute("data-go"));
+    const addTileHtml = `
+      <button type="button" id="btn-tile-add-pc" class="pc-tile-add">
+        <div class="pc-add-plus">➕</div>
+        <div class="pc-add-text">Thêm PC</div>
+      </button>
+    `;
+
+    list.innerHTML = tilesHtml + addTileHtml;
+
+    list.querySelectorAll(".pc-tile").forEach((tile) => {
+      tile.addEventListener("click", (e) => {
+        if (e.target && e.target.closest && e.target.closest("[data-edit]")) return;
+        const id = tile.getAttribute("data-pc-id");
+        const pc = pcs.find((x) => x.id === id);
         if (pc) connectToPc(pc);
       });
     });
-    list.querySelectorAll("[data-del]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const id = b.getAttribute("data-del");
-        pcs = pcs.filter((x) => x.id !== id);
-        savePcs();
-        renderPcs();
-        pingAll();
+
+    list.querySelectorAll("[data-edit]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute("data-edit");
+        const pc = pcs.find((x) => x.id === id);
+        if (pc) openPcModal(pc);
       });
+    });
+
+    document.getElementById("btn-tile-add-pc")?.addEventListener("click", () => {
+      openPcModal(null);
     });
   }
 
@@ -178,11 +235,11 @@
       el.classList.toggle("ok", !!ok);
       if (txt) el.textContent = txt;
     };
-    setPill("pill-cap", !!plugins, plugins ? "Native iOS Bridge" : "Browser Preview");
-    setPill("pill-motion", !!(plugins?.MTMotion || plugins?.Motion), (plugins?.MTMotion || plugins?.Motion) ? "CoreMotion ✓" : "CoreMotion (iOS)");
-    setPill("pill-haptic", !!plugins?.Haptics, plugins?.Haptics ? "Taptic ✓" : "Taptic (iOS)");
-    setPill("pill-awake", !!plugins?.KeepAwake, plugins?.KeepAwake ? "KeepAwake ✓" : "KeepAwake (iOS)");
-    setPill("pill-speech", !!plugins?.MTSpeech, plugins?.MTSpeech ? "Speech ✓" : "Mic iOS");
+    setPill("pill-cap", !!plugins, plugins ? "iOS" : "Web");
+    setPill("pill-motion", !!(plugins?.MTMotion || plugins?.Motion), "🧭");
+    setPill("pill-haptic", !!plugins?.Haptics, "📳");
+    setPill("pill-speech", !!plugins?.MTSpeech, "🎙️");
+    setPill("pill-awake", !!plugins?.KeepAwake, "🔒");
   }
 
   function initAutoConnect() {
@@ -211,7 +268,7 @@
       cancelBtn.addEventListener("click", () => {
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
         if (banner) banner.hidden = true;
-        showToast("Đã hủy tự kết nối — chọn PC bên dưới.");
+        showToast("Đã hủy tự kết nối — chọn ô PC bên dưới.");
       });
     }
 
@@ -224,7 +281,7 @@
     let left = 2;
     banner.hidden = false;
     lbl.textContent = `Tự mở ${target.name} sau ${left}s...`;
-    sub.textContent = `${target.proto}://${target.host}:${target.port}`;
+    sub.textContent = "Nhấn Hủy để chọn máy khác";
     autoTimer = setInterval(() => {
       left -= 1;
       if (left <= 0) {
@@ -248,11 +305,28 @@
       });
     });
 
+    document.getElementById("btn-close-modal")?.addEventListener("click", closePcModal);
+    document.getElementById("modal-add-pc")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "modal-add-pc") closePcModal();
+    });
+
+    document.getElementById("btn-delete-pc")?.addEventListener("click", () => {
+      const editId = document.getElementById("inp-pc-edit-id")?.value || "";
+      if (!editId) return;
+      pcs = pcs.filter((x) => x.id !== editId);
+      savePcs();
+      closePcModal();
+      renderPcs();
+      pingAll();
+      showToast("Đã xóa máy khỏi danh sách.");
+    });
+
     const frm = document.getElementById("frm-add-pc");
     if (frm) {
       frm.addEventListener("submit", (e) => {
         e.preventDefault();
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+        const editId = document.getElementById("inp-pc-edit-id")?.value || "";
         const nameInp = document.getElementById("inp-pc-name");
         const hostInp = document.getElementById("inp-pc-host");
         const portInp = document.getElementById("inp-pc-port");
@@ -262,13 +336,23 @@
           return;
         }
         const label = String(nameInp?.value || "").trim() || `PC (${parsed.host})`;
-        const existing = pcs.find((p) => p.host === parsed.host && Number(p.port) === parsed.port && p.proto === parsed.proto);
-        const item = existing || { id: `pc_${Date.now()}`, name: label, proto: parsed.proto, host: parsed.host, port: parsed.port };
-        item.name = label;
-        if (!existing) pcs.unshift(item);
+        let targetItem = editId ? pcs.find((p) => p.id === editId) : null;
+        if (!targetItem) {
+          targetItem = pcs.find((p) => p.host === parsed.host && Number(p.port) === parsed.port && p.proto === parsed.proto);
+        }
+        if (targetItem) {
+          targetItem.name = label;
+          targetItem.proto = parsed.proto;
+          targetItem.host = parsed.host;
+          targetItem.port = parsed.port;
+        } else {
+          targetItem = { id: `pc_${Date.now()}`, name: label, proto: parsed.proto, host: parsed.host, port: parsed.port };
+          pcs.unshift(targetItem);
+        }
         savePcs();
+        closePcModal();
         renderPcs();
-        connectToPc(item);
+        connectToPc(targetItem);
       });
     }
 
@@ -287,7 +371,7 @@
           if (diag) diag.textContent = `Lỗi Taptic: ${err}`;
         }
       } else {
-        if (diag) diag.textContent = "Đang chạy trên trình duyệt PC/Web (Taptic sẽ hoạt động khi đóng gói .ipa trên iPhone/iPad).";
+        if (diag) diag.textContent = "Taptic hoạt động trực tiếp trên iPhone/iPad.";
       }
     });
 
@@ -322,7 +406,7 @@
           if (diag) diag.textContent = `Lỗi CoreMotion: ${err}`;
         }
       } else {
-        if (diag) diag.textContent = "Chưa phát hiện Capacitor Native (CoreMotion sẽ hoạt động trong app .ipa trên iOS).";
+        if (diag) diag.textContent = "CoreMotion sẽ hoạt động trong app trên iPhone/iPad.";
       }
     });
 
@@ -337,7 +421,7 @@
     document.getElementById("btn-test-speech")?.addEventListener("click", async () => {
       const nativeSpeech = plugins?.MTSpeech;
       if (!nativeSpeech || typeof nativeSpeech.start !== "function") {
-        if (diag) diag.textContent = "Chưa phát hiện Native Speech (MTSpeech sẽ hoạt động sau khi build bản .ipa v2.9.8 trên iOS).";
+        if (diag) diag.textContent = "Mic iOS gốc sẽ hoạt động trong app trên iPhone/iPad.";
         return;
       }
       if (speechListening) {
