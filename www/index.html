@@ -8,36 +8,65 @@
   <link rel="stylesheet" href="./launcher.css" />
 </head>
 <body>
+  <!-- OLED Splash Screen with App Logo -->
+  <div id="splash-screen" class="splash-screen" role="presentation">
+    <div class="splash-glow"></div>
+    <div class="splash-logo-wrap">
+      <svg class="splash-svg" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="mtLogoGrad" x1="12" y1="8" x2="84" y2="88" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="55%" stop-color="#818cf8"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+        </defs>
+        <circle cx="48" cy="48" r="42" stroke="url(#mtLogoGrad)" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.65"/>
+        <path d="M48 18L73 32.5V61.5L48 76L23 61.5V32.5L48 18Z" fill="rgba(56,189,248,0.12)" stroke="url(#mtLogoGrad)" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M48 18V47M48 47L73 32.5M48 47L23 32.5M48 47V76" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+        <circle cx="48" cy="47" r="4.5" fill="#fbbf24"/>
+      </svg>
+    </div>
+    <div class="splash-title">MinhThu 3D Mouse</div>
+    <div class="splash-sub">CAD Touchpad &amp; 3D Controller · iOS</div>
+    <div class="splash-bar"><span class="splash-bar-fill"></span></div>
+  </div>
+
   <main class="shell">
-    <!-- Compact Top Hero Bar -->
-    <header class="hero glass">
-      <div class="hero-top">
-        <div class="hero-brand">
-          <span class="ver-badge">v2.9.9 · OLED</span>
+    <!-- Siêu tối giản Header (Cố định đỉnh) -->
+    <header class="hdr-minimal">
+      <div class="hdr-row-1">
+        <div class="hdr-brand">
+          <span class="ver-badge">v2.9.11</span>
           <h1>MinhThu 3D</h1>
         </div>
-        <div class="hero-actions">
-          <div class="cap-pills" id="cap-pills">
-            <span class="cap-pill" id="pill-cap" title="Cầu nối iOS">iOS</span>
-            <span class="cap-pill" id="pill-motion" title="CoreMotion 60Hz">🧭</span>
-            <span class="cap-pill" id="pill-haptic" title="Taptic Engine">📳</span>
-            <span class="cap-pill" id="pill-speech" title="Native Mic vi-VN">🎙️</span>
-            <span class="cap-pill" id="pill-awake" title="KeepAwake">🔒</span>
-          </div>
-          <button id="btn-refresh-all" type="button" class="btn-icon" title="Dò lại các máy tính">↻</button>
+        <div class="hdr-actions">
+          <button id="btn-hdr-qr" type="button" class="btn-icon" title="Quét mã QR kết nối PC" aria-label="Quét mã QR">📷</button>
+          <button id="btn-hdr-add" type="button" class="btn-icon btn-icon-accent" title="Thêm máy tính PC" aria-label="Thêm PC">➕</button>
+          <button id="btn-refresh-all" type="button" class="btn-icon" title="Dò lại máy tính" aria-label="Dò lại">↻</button>
+          <button id="btn-hdr-about" type="button" class="btn-icon" title="Thông tin tác giả &amp; phần mềm" aria-label="Thông tin tác giả">ⓘ</button>
         </div>
       </div>
-      <div class="hero-sub-row">
-        <span class="sub">Chạm ô vuông xanh lá để kết nối · Mạng tự cập nhật theo PC</span>
+
+      <div class="hdr-row-2">
+        <div class="cap-pills" id="cap-pills">
+          <span class="cap-pill" id="pill-cap" title="Cầu nối iOS">iOS</span>
+          <span class="cap-pill" id="pill-motion" title="CoreMotion 60Hz">🧭</span>
+          <span class="cap-pill" id="pill-haptic" title="Taptic Engine">📳</span>
+          <span class="cap-pill" id="pill-speech" title="Native Mic vi-VN">🎙️</span>
+          <span class="cap-pill" id="pill-clip" title="Đồng bộ Clipboard 2 chiều">📋</span>
+          <span class="cap-pill" id="pill-awake" title="KeepAwake">🔒</span>
+        </div>
         <label class="toggle-row">
           <input type="checkbox" id="chk-auto-connect" />
           <span>Tự vào PC gần nhất</span>
         </label>
       </div>
+
+      <div class="hdr-hint">Chạm ô xanh để vào · Giữ lâu 1s trên ô để sửa hoặc xóa PC</div>
     </header>
 
     <!-- Auto-Connect Banner -->
-    <section id="auto-banner" class="auto-banner glass" hidden>
+    <section id="auto-banner" class="auto-banner" hidden>
       <div class="auto-text">
         <strong id="auto-label">Đang tự động kết nối...</strong>
         <span id="auto-sub">Mở máy tính gần nhất</span>
@@ -45,25 +74,25 @@
       <button id="btn-cancel-auto" type="button" class="btn-danger-sm">Hủy</button>
     </section>
 
-    <!-- 2-Column Square PC Grid -->
-    <section class="grid-section">
+    <!-- Inner Scrollable PC Grid Area -->
+    <section class="grid-scroll-area" aria-label="Danh sách máy tính">
       <div id="pc-list" class="pc-grid"></div>
     </section>
 
-    <!-- Compact Hardware Test Bar -->
-    <section class="glass hw-card">
-      <div class="native-btns">
-        <button type="button" id="btn-test-haptic" class="btn-ghost">📳 Rung</button>
-        <button type="button" id="btn-test-motion" class="btn-ghost">🧭 Gyro</button>
-        <button type="button" id="btn-test-speech" class="btn-ghost">🎙️ Mic (vi-VN)</button>
+    <!-- Compact 1-Row Bottom Hardware Strip -->
+    <footer class="hw-bar">
+      <div id="native-diag" class="hw-diag">Sẵn sàng kiểm tra phần cứng.</div>
+      <div class="hw-btns">
+        <button type="button" id="btn-test-haptic" class="hw-icon-btn" title="Thử rung Taptic">📳</button>
+        <button type="button" id="btn-test-motion" class="hw-icon-btn" title="Kiểm tra CoreMotion">🧭</button>
+        <button type="button" id="btn-test-speech" class="hw-icon-btn hw-mic" title="Thử Mic tiếng Việt">🎙️</button>
       </div>
-      <div id="native-diag" class="diag-box">Sẵn sàng kiểm tra Taptic, CoreMotion &amp; Mic iOS.</div>
-    </section>
+    </footer>
   </main>
 
-  <!-- Collapsible Bottom-Sheet Modal for Add / Edit PC -->
+  <!-- Add / Edit PC Bottom-Sheet Modal -->
   <div id="modal-add-pc" class="modal-backdrop" hidden>
-    <div class="modal-sheet glass" role="dialog" aria-modal="true" aria-labelledby="modal-pc-title">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-pc-title">
       <div class="modal-hdr">
         <h2 id="modal-pc-title">Thêm máy tính PC</h2>
         <button type="button" id="btn-close-modal" class="btn-close-sm" aria-label="Đóng">✕</button>
@@ -72,7 +101,7 @@
         <input id="inp-pc-edit-id" type="hidden" value="" />
         <label class="field">
           <span>Tên nút hiển thị</span>
-          <input id="inp-pc-name" type="text" placeholder="VD: PC USB, PC Nhà, PC Công ty" maxlength="32" />
+          <input id="inp-pc-name" type="text" placeholder="VD: PC USB, PC Nhà, PC Công ty" maxlength="28" />
         </label>
         <div class="row-2">
           <label class="field flex-1">
@@ -93,6 +122,55 @@
           <button type="submit" class="btn-primary flex-1">💾 Lưu &amp; Kết nối ngay</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- QR Scanner Modal -->
+  <div id="modal-qr-scan" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-qr-title">
+      <div class="modal-hdr">
+        <h2 id="modal-qr-title">📷 Quét mã QR trên PC</h2>
+        <button type="button" id="btn-close-qr" class="btn-close-sm" aria-label="Đóng">✕</button>
+      </div>
+      <div class="qr-cam-box">
+        <video id="qr-video" playsinline autoplay muted></video>
+        <div id="qr-status" class="qr-status-msg">Đang mở camera quét QR...</div>
+      </div>
+      <form id="frm-qr-manual" class="qr-manual-row" autocomplete="off">
+        <input id="inp-qr-manual" type="text" placeholder="Hoặc dán link từ QR (vd http://192.168.1.6:8444)" autocapitalize="off" autocorrect="off" />
+        <button type="submit" class="btn-primary-sm">Mở</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Author & App Info Modal -->
+  <div id="modal-about" class="modal-backdrop" hidden>
+    <div class="modal-sheet about-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-about-title">
+      <div class="modal-hdr">
+        <h2 id="modal-about-title">ⓘ Thông tin Tác giả &amp; Ứng dụng</h2>
+        <button type="button" id="btn-close-about" class="btn-close-sm" aria-label="Đóng">✕</button>
+      </div>
+      <div class="about-hero">
+        <svg class="about-logo" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M48 14L77 30.5V63.5L48 80L19 63.5V30.5L48 14Z" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M48 14V47M48 47L77 30.5M48 47L19 30.5M48 47V80" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="48" cy="47" r="4.5" fill="#fbbf24"/>
+        </svg>
+        <div>
+          <div class="about-app">MinhThu 3D Mouse Touchpad</div>
+          <div class="about-ver">Phiên bản iOS/iPadOS · v2.9.10 Hybrid</div>
+        </div>
+      </div>
+      <div class="about-list">
+        <div class="about-row"><span>Tác giả &amp; Phát triển</span><strong>MinhThu</strong></div>
+        <div class="about-row"><span>Đơn vị phát triển</span><strong>MinhThu CAD Engineering Studio</strong></div>
+        <div class="about-row"><span>Công nghệ iOS</span><strong>CoreMotion 60Hz · Taptic · SFSpeech</strong></div>
+        <div class="about-row"><span>Kết nối hỗ trợ</span><strong>USB iPhone · Wi-Fi LAN · Tailscale VPN</strong></div>
+      </div>
+      <p class="about-note">
+        Bộ điều khiển CAD 3D không dây, Trackpad chính xác, Macro thông minh, StandBy OLED &amp; Nhận giọng nói tiếng Việt trực tiếp cho hệ sinh thái Windows / CAD.
+      </p>
+      <button type="button" id="btn-ok-about" class="btn-primary">Đóng</button>
     </div>
   </div>
 

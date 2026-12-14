@@ -285,10 +285,132 @@ public class MTSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+@objc(MTClipboardPlugin)
+public class MTClipboardPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MTClipboardPlugin"
+    public let jsName = "MTClipboard"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getChangeCount", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var activeObserver: NSObjectProtocol?
+
+    override public func load() {
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            self.notifyListeners("didBecomeActive", data: [
+                "changeCount": UIPasteboard.general.changeCount
+            ])
+        }
+    }
+
+    @objc public func getChangeCount(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve(["changeCount": UIPasteboard.general.changeCount])
+        }
+    }
+
+    private func resizedImageForClipboard(_ image: UIImage, maxDimension: CGFloat = 1600) -> UIImage {
+        let width = image.size.width
+        let height = image.size.height
+        let longest = max(width, height)
+        guard longest > maxDimension, width > 0, height > 0 else {
+            return image
+        }
+        let scale = maxDimension / longest
+        let targetSize = CGSize(width: floor(width * scale), height: floor(height * scale))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1.0
+        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: targetSize))
+        }
+    }
+
+    @objc public func read(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let pb = UIPasteboard.general
+            let count = pb.changeCount
+            if pb.hasImages, let rawImage = pb.image {
+                let scaled = self.resizedImageForClipboard(rawImage, maxDimension: 1600)
+                if let jpegData = scaled.jpegData(compressionQuality: 0.84) {
+                    call.resolve([
+                        "kind": "image",
+                        "mime": "image/jpeg",
+                        "dataBase64": jpegData.base64EncodedString(),
+                        "changeCount": count
+                    ])
+                    return
+                }
+            }
+            if pb.hasStrings, let str = pb.string, !str.isEmpty {
+                let clipped = str.count > 65536 ? String(str.prefix(65536)) : str
+                call.resolve([
+                    "kind": "text",
+                    "text": clipped,
+                    "changeCount": count
+                ])
+                return
+            }
+            call.resolve([
+                "kind": "empty",
+                "changeCount": count
+            ])
+        }
+    }
+
+    @objc public func write(_ call: CAPPluginCall) {
+        let kind = call.getString("kind") ?? "text"
+        if kind == "image" {
+            guard let b64 = call.getString("dataBase64"),
+                  let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+                  let image = UIImage(data: data) else {
+                call.reject("Invalid clipboard image payload")
+                return
+            }
+            DispatchQueue.main.async {
+                let pb = UIPasteboard.general
+                pb.image = image
+                call.resolve([
+                    "ok": true,
+                    "kind": "image",
+                    "changeCount": pb.changeCount
+                ])
+            }
+            return
+        }
+
+        let text = call.getString("text") ?? ""
+        DispatchQueue.main.async {
+            let pb = UIPasteboard.general
+            pb.string = text
+            call.resolve([
+                "ok": true,
+                "kind": "text",
+                "changeCount": pb.changeCount
+            ])
+        }
+    }
+
+    deinit {
+        if let observer = activeObserver {
+            NotificationCenter.default.removeObserver(observer)
+            activeObserver = nil
+        }
+    }
+}
+
 class MTBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(MTMotionPlugin())
         bridge?.registerPluginInstance(MTSpeechPlugin())
+        bridge?.registerPluginInstance(MTClipboardPlugin())
     }
 }
 

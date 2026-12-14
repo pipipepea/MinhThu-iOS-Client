@@ -6,9 +6,9 @@
   const LS_AUTO = "mt_ios_autoconnect_v1";
 
   const DEFAULT_PCS = [
-    { id: "pc_usb_hotspot", name: "PC qua cáp USB iPhone", proto: "http", host: "172.20.10.2", port: 8444 },
-    { id: "pc_home_lan", name: "PC Nhà (Wi-Fi LAN)", proto: "http", host: "192.168.1.6", port: 8444 },
-    { id: "pc_work_vpn", name: "PC Tailscale VPN", proto: "http", host: "100.70.187.31", port: 8444 },
+    { id: "pc_usb_hotspot", name: "PC USB", proto: "http", host: "172.20.10.2", port: 8444 },
+    { id: "pc_home_lan", name: "PC Nhà", proto: "http", host: "192.168.1.6", port: 8444 },
+    { id: "pc_work_vpn", name: "PC Công ty", proto: "http", host: "100.70.187.31", port: 8444 },
   ];
 
   const cap = typeof window !== "undefined" ? window.Capacitor : null;
@@ -18,6 +18,20 @@
   let selectedProto = "http";
   let autoTimer = null;
   let pingGeneration = 0;
+  let qrStream = null;
+  let qrScanRaf = 0;
+
+  function initSplashScreen() {
+    const splash = document.getElementById("splash-screen");
+    if (!splash) return;
+    const hideSplash = () => {
+      if (splash.classList.contains("splash-hide")) return;
+      splash.classList.add("splash-hide");
+      setTimeout(() => { splash.hidden = true; }, 440);
+    };
+    setTimeout(hideSplash, 1650);
+    splash.addEventListener("click", hideSplash);
+  }
 
   function loadPcs() {
     try {
@@ -83,43 +97,55 @@
     return `${pc.proto}://${pc.host}:${pc.port}/?mt_ios_app=1`;
   }
 
-  function setStatus(id, mode, label) {
+  function computeWaveDurationSec(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return 3.8;
+    // Lower ping -> faster lively wave (5ms -> ~0.88s, 40ms -> ~2.0s, 130ms -> ~4.8s)
+    return Math.max(0.75, Math.min(4.8, 0.72 + ms * 0.032));
+  }
+
+  function setStatus(id, mode, label, pingMs = null) {
     const tile = document.querySelector(`[data-pc-id="${id}"]`);
     const lbl = document.querySelector(`[data-status-id="${id}"]`);
+    const pingEl = document.querySelector(`[data-ping-id="${id}"]`);
     if (tile) {
       tile.classList.remove("online", "checking", "offline");
       if (mode) tile.classList.add(mode);
+      if (mode === "online" && Number.isFinite(pingMs)) {
+        tile.style.setProperty("--wave-dur", `${computeWaveDurationSec(pingMs).toFixed(2)}s`);
+      } else if (mode === "checking") {
+        tile.style.setProperty("--wave-dur", "3.4s");
+      } else {
+        tile.style.removeProperty("--wave-dur");
+      }
     }
     if (lbl) lbl.textContent = label;
+    if (pingEl) {
+      pingEl.textContent = (mode === "online" && Number.isFinite(pingMs)) ? `${pingMs}ms` : (mode === "checking" ? "..." : "--");
+    }
   }
 
   async function pingPc(pc, gen) {
-    setStatus(pc.id, "checking", "Đang dò...");
+    setStatus(pc.id, "checking", "Đang dò...", null);
     const base = `${pc.proto}://${pc.host}:${pc.port}`;
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const tm = ctrl ? setTimeout(() => ctrl.abort(), 1800) : 0;
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
       let resp = await fetch(`${base}/api/ios-ping`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
       if (!resp.ok && resp.status === 404) {
         resp = await fetch(`${base}/api/apps/registry`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
       }
       if (gen !== pingGeneration) return false;
+      const elapsed = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0));
       if (resp.ok) {
-        let hostLabel = "Sẵn sàng";
-        try {
-          const data = await resp.json();
-          hostLabel = (data && data.host) ? `Online · ${data.host}` : "Online";
-        } catch (_) {
-          hostLabel = "Online";
-        }
-        setStatus(pc.id, "online", hostLabel);
+        setStatus(pc.id, "online", "Sẵn sàng", elapsed);
         return true;
       }
     } catch (_) {}
     finally {
       if (tm) clearTimeout(tm);
     }
-    if (gen === pingGeneration) setStatus(pc.id, "offline", "Chưa thấy");
+    if (gen === pingGeneration) setStatus(pc.id, "offline", "Chưa thấy", null);
     return false;
   }
 
@@ -142,7 +168,7 @@
     if (!modal) return;
 
     if (editPc) {
-      if (title) title.textContent = "Sửa thông tin PC";
+      if (title) title.textContent = "Sửa / Xóa PC";
       if (editIdInp) editIdInp.value = editPc.id;
       if (nameInp) nameInp.value = editPc.name || "";
       if (hostInp) hostInp.value = editPc.host || "";
@@ -170,55 +196,165 @@
     if (modal) modal.hidden = true;
   }
 
+  function stopQrScanner() {
+    if (qrScanRaf) {
+      cancelAnimationFrame(qrScanRaf);
+      qrScanRaf = 0;
+    }
+    if (qrStream) {
+      try { qrStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} }); } catch (_) {}
+      qrStream = null;
+    }
+    const vid = document.getElementById("qr-video");
+    if (vid) vid.srcObject = null;
+  }
+
+  function handleQrPayload(rawValue) {
+    const parsed = normalizeTarget(rawValue, 8444, "http");
+    if (!parsed.host) {
+      showToast("Không nhận ra địa chỉ IP trong mã QR.");
+      return false;
+    }
+    const port = parsed.port === 8443 ? 8444 : parsed.port;
+    const proto = parsed.port === 8443 ? "http" : parsed.proto;
+    let item = pcs.find((p) => p.host === parsed.host && Number(p.port) === port && p.proto === proto);
+    if (!item) {
+      item = { id: `pc_${Date.now()}`, name: `PC (${parsed.host})`, proto, host: parsed.host, port };
+      pcs.unshift(item);
+      savePcs();
+      renderPcs();
+    }
+    stopQrScanner();
+    const qrModal = document.getElementById("modal-qr-scan");
+    if (qrModal) qrModal.hidden = true;
+    connectToPc(item);
+    return true;
+  }
+
+  async function openQrModal() {
+    const modal = document.getElementById("modal-qr-scan");
+    const statusEl = document.getElementById("qr-status");
+    const vid = document.getElementById("qr-video");
+    if (!modal) return;
+    modal.hidden = false;
+
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      if (statusEl) statusEl.textContent = "Dán link từ mã QR vào ô bên dưới để kết nối.";
+      return;
+    }
+    try {
+      qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      if (vid) {
+        vid.srcObject = qrStream;
+        await vid.play().catch(() => {});
+      }
+      if ("BarcodeDetector" in window) {
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        if (statusEl) statusEl.textContent = "Đưa camera vào mã QR trên Web Studio PC...";
+        const scanLoop = async () => {
+          if (!qrStream || modal.hidden) return;
+          try {
+            if (vid && vid.readyState >= 2) {
+              const codes = await detector.detect(vid);
+              if (codes && codes.length && codes[0].rawValue) {
+                if (handleQrPayload(codes[0].rawValue)) return;
+              }
+            }
+          } catch (_) {}
+          qrScanRaf = requestAnimationFrame(scanLoop);
+        };
+        qrScanRaf = requestAnimationFrame(scanLoop);
+      } else if (statusEl) {
+        statusEl.textContent = "Camera đã bật · Dán link từ QR vào ô bên dưới.";
+      }
+    } catch (_) {
+      if (statusEl) statusEl.textContent = "Chưa có quyền Camera — hãy dán link PC vào ô dưới.";
+    }
+  }
+
+  function closeQrModal() {
+    stopQrScanner();
+    const modal = document.getElementById("modal-qr-scan");
+    if (modal) modal.hidden = true;
+  }
+
   function renderPcs() {
     const list = document.getElementById("pc-list");
     if (!list) return;
 
-    const tilesHtml = pcs.map((pc) => `
+    list.innerHTML = pcs.map((pc) => `
       <div class="pc-tile" data-pc-id="${esc(pc.id)}" role="button" tabindex="0">
         <div class="pc-tile-top">
           <div class="pc-icon-badge">${iconForPc(pc)}</div>
-          <button type="button" class="btn-tile-edit" data-edit="${esc(pc.id)}" title="Sửa / Xóa PC">✎</button>
+          <span class="pc-ping-pill" data-ping-id="${esc(pc.id)}">--</span>
         </div>
         <div class="pc-tile-bottom">
           <div class="pc-name">${esc(pc.name)}</div>
-          <div class="pc-state-row">
-            <span class="pc-state-dot"></span>
-            <span class="pc-status-label" data-status-id="${esc(pc.id)}">Đang dò...</span>
-          </div>
+          <div class="pc-status-label" data-status-id="${esc(pc.id)}">Đang dò...</div>
+        </div>
+        <div class="tile-wave-wrap" aria-hidden="true">
+          <svg class="tile-wave-svg" viewBox="0 0 240 24" preserveAspectRatio="none">
+            <path d="M0,14 Q15,4 30,14 T60,14 T90,14 T120,14 T150,14 T180,14 T210,14 T240,14 L240,24 L0,24 Z" fill="rgba(255,255,255,0.12)" />
+            <path d="M0,14 Q15,4 30,14 T60,14 T90,14 T120,14 T150,14 T180,14 T210,14 T240,14" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" />
+          </svg>
+          <svg class="tile-wave-flat" viewBox="0 0 120 24" preserveAspectRatio="none">
+            <line x1="0" y1="16" x2="120" y2="16" stroke="rgba(148,163,184,0.45)" stroke-width="1.4" />
+          </svg>
         </div>
       </div>
     `).join("");
 
-    const addTileHtml = `
-      <button type="button" id="btn-tile-add-pc" class="pc-tile-add">
-        <div class="pc-add-plus">➕</div>
-        <div class="pc-add-text">Thêm PC</div>
-      </button>
-    `;
-
-    list.innerHTML = tilesHtml + addTileHtml;
-
     list.querySelectorAll(".pc-tile").forEach((tile) => {
-      tile.addEventListener("click", (e) => {
-        if (e.target && e.target.closest && e.target.closest("[data-edit]")) return;
+      let pressTimer = 0;
+      let startX = 0;
+      let startY = 0;
+      let suppressTap = false;
+
+      const clearPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = 0;
+        }
+      };
+
+      tile.addEventListener("pointerdown", (e) => {
+        suppressTap = false;
+        startX = e.clientX || 0;
+        startY = e.clientY || 0;
+        clearPress();
+        pressTimer = setTimeout(() => {
+          pressTimer = 0;
+          suppressTap = true;
+          const id = tile.getAttribute("data-pc-id");
+          const pc = pcs.find((x) => x.id === id);
+          if (pc) {
+            if (plugins?.Haptics?.impact) {
+              Promise.resolve(plugins.Haptics.impact({ style: "MEDIUM" })).catch(() => {});
+            }
+            openPcModal(pc);
+          }
+        }, 1000);
+      });
+
+      tile.addEventListener("pointermove", (e) => {
+        if (!pressTimer) return;
+        const dx = (e.clientX || 0) - startX;
+        const dy = (e.clientY || 0) - startY;
+        if (Math.hypot(dx, dy) > 10) clearPress();
+      });
+
+      tile.addEventListener("pointerup", clearPress);
+      tile.addEventListener("pointercancel", clearPress);
+
+      tile.addEventListener("click", () => {
+        if (suppressTap) {
+          suppressTap = false;
+          return;
+        }
         const id = tile.getAttribute("data-pc-id");
         const pc = pcs.find((x) => x.id === id);
         if (pc) connectToPc(pc);
       });
-    });
-
-    list.querySelectorAll("[data-edit]").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const id = btn.getAttribute("data-edit");
-        const pc = pcs.find((x) => x.id === id);
-        if (pc) openPcModal(pc);
-      });
-    });
-
-    document.getElementById("btn-tile-add-pc")?.addEventListener("click", () => {
-      openPcModal(null);
     });
   }
 
@@ -239,6 +375,7 @@
     setPill("pill-motion", !!(plugins?.MTMotion || plugins?.Motion), "🧭");
     setPill("pill-haptic", !!plugins?.Haptics, "📳");
     setPill("pill-speech", !!plugins?.MTSpeech, "🎙️");
+    setPill("pill-clip", !!plugins?.MTClipboard, "📋");
     setPill("pill-awake", !!plugins?.KeepAwake, "🔒");
   }
 
@@ -268,7 +405,7 @@
       cancelBtn.addEventListener("click", () => {
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
         if (banner) banner.hidden = true;
-        showToast("Đã hủy tự kết nối — chọn ô PC bên dưới.");
+        showToast("Đã hủy tự kết nối — chạm ô PC bên dưới.");
       });
     }
 
@@ -295,6 +432,29 @@
   }
 
   function bindFormAndNativeTests() {
+    document.getElementById("btn-hdr-add")?.addEventListener("click", () => openPcModal(null));
+    document.getElementById("btn-hdr-qr")?.addEventListener("click", openQrModal);
+    document.getElementById("btn-close-qr")?.addEventListener("click", closeQrModal);
+    document.getElementById("modal-qr-scan")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "modal-qr-scan") closeQrModal();
+    });
+    document.getElementById("frm-qr-manual")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("inp-qr-manual");
+      if (inp && inp.value) handleQrPayload(inp.value);
+    });
+
+    const aboutModal = document.getElementById("modal-about");
+    const closeAbout = () => { if (aboutModal) aboutModal.hidden = true; };
+    document.getElementById("btn-hdr-about")?.addEventListener("click", () => {
+      if (aboutModal) aboutModal.hidden = false;
+    });
+    document.getElementById("btn-close-about")?.addEventListener("click", closeAbout);
+    document.getElementById("btn-ok-about")?.addEventListener("click", closeAbout);
+    aboutModal?.addEventListener("click", (e) => {
+      if (e.target === aboutModal) closeAbout();
+    });
+
     document.querySelectorAll(".proto-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".proto-btn").forEach((b) => b.classList.remove("active"));
@@ -366,12 +526,12 @@
       if (plugins?.Haptics?.impact) {
         try {
           await plugins.Haptics.impact({ style: "MEDIUM" });
-          if (diag) diag.textContent = "✓ Đã kích hoạt rung Taptic Engine iOS!";
+          if (diag) diag.textContent = "✓ Rung Taptic Engine OK!";
         } catch (err) {
           if (diag) diag.textContent = `Lỗi Taptic: ${err}`;
         }
       } else {
-        if (diag) diag.textContent = "Taptic hoạt động trực tiếp trên iPhone/iPad.";
+        if (diag) diag.textContent = "Taptic hoạt động trên iPhone/iPad.";
       }
     });
 
@@ -389,14 +549,11 @@
       }
       if (nativeMotion?.addListener) {
         try {
-          if (diag) diag.textContent = "Đang chờ dữ liệu CoreMotion...";
+          if (diag) diag.textContent = "Đang chờ CoreMotion...";
           motionHandle = await nativeMotion.addListener("accel", (ev) => {
             const r = ev?.rotationRate || {};
-            const a = ev?.accelerationIncludingGravity || {};
             if (diag) {
-              diag.textContent =
-                `CoreMotion OK · rot=(${Number(r.alpha || 0).toFixed(1)}, ${Number(r.beta || 0).toFixed(1)}, ${Number(r.gamma || 0).toFixed(1)})` +
-                ` · g=(${Number(a.x || 0).toFixed(2)}, ${Number(a.y || 0).toFixed(2)}, ${Number(a.z || 0).toFixed(2)})`;
+              diag.textContent = `Gyro OK · (${Number(r.alpha || 0).toFixed(1)}, ${Number(r.beta || 0).toFixed(1)}, ${Number(r.gamma || 0).toFixed(1)})`;
             }
           });
           if (typeof nativeMotion.start === "function") {
@@ -406,7 +563,7 @@
           if (diag) diag.textContent = `Lỗi CoreMotion: ${err}`;
         }
       } else {
-        if (diag) diag.textContent = "CoreMotion sẽ hoạt động trong app trên iPhone/iPad.";
+        if (diag) diag.textContent = "CoreMotion hoạt động trên iPhone/iPad.";
       }
     });
 
@@ -421,45 +578,44 @@
     document.getElementById("btn-test-speech")?.addEventListener("click", async () => {
       const nativeSpeech = plugins?.MTSpeech;
       if (!nativeSpeech || typeof nativeSpeech.start !== "function") {
-        if (diag) diag.textContent = "Mic iOS gốc sẽ hoạt động trong app trên iPhone/iPad.";
+        if (diag) diag.textContent = "Mic iOS vi-VN hoạt động trên iPhone/iPad.";
         return;
       }
       if (speechListening) {
         speechListening = false;
         try { await nativeSpeech.stop(); } catch (_) {}
-        if (diag) diag.textContent = "⏳ Đang chốt câu vừa nói...";
+        if (diag) diag.textContent = "⏳ Đang chốt câu...";
         return;
       }
       await clearSpeechHandles();
       try {
         speechHandles.push(await nativeSpeech.addListener("partial", (ev) => {
-          if (diag && ev?.text) diag.textContent = `🎙️ Đang nghe: "${ev.text}"`;
+          if (diag && ev?.text) diag.textContent = `🎙️ "${ev.text}"`;
         }));
         speechHandles.push(await nativeSpeech.addListener("final", async (ev) => {
           speechListening = false;
           await clearSpeechHandles();
           if (diag) {
-            diag.textContent = ev?.text
-              ? `✓ Mic iOS nhận diện: "${ev.text}"`
-              : "Mic iOS sẵn sàng (chưa nghe thấy lời nói rõ).";
+            diag.textContent = ev?.text ? `✓ Mic: "${ev.text}"` : "Mic sẵn sàng (chưa nghe rõ).";
           }
         }));
         speechHandles.push(await nativeSpeech.addListener("error", async (ev) => {
           speechListening = false;
           await clearSpeechHandles();
-          if (diag) diag.textContent = `Lỗi Mic iOS: ${ev?.message || "Không xác định"}`;
+          if (diag) diag.textContent = `Lỗi Mic: ${ev?.message || "Không xác định"}`;
         }));
         speechListening = true;
-        if (diag) diag.textContent = "🎙️ Đang nghe tiếng Việt (vi-VN)... nói thử rồi bấm lại để dừng.";
+        if (diag) diag.textContent = "🎙️ Đang nghe (vi-VN)...";
         await nativeSpeech.start({ lang: "vi-VN" });
       } catch (err) {
         speechListening = false;
         await clearSpeechHandles();
-        if (diag) diag.textContent = `Lỗi mở Mic iOS: ${err?.message || err}`;
+        if (diag) diag.textContent = `Lỗi Mic: ${err?.message || err}`;
       }
     });
   }
 
+  initSplashScreen();
   initCapabilityPills();
   renderPcs();
   bindFormAndNativeTests();
