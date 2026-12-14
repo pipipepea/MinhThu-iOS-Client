@@ -6,8 +6,9 @@
   const LS_AUTO = "mt_ios_autoconnect_v1";
 
   const DEFAULT_PCS = [
-    { id: "pc_home_lan", name: "PC Nhà (LAN)", proto: "http", host: "192.168.1.6", port: 8444 },
-    { id: "pc_work_vpn", name: "PC Công ty (Tailscale)", proto: "http", host: "100.64.0.1", port: 8444 },
+    { id: "pc_usb_hotspot", name: "PC qua cáp USB iPhone", proto: "http", host: "172.20.10.2", port: 8444 },
+    { id: "pc_home_lan", name: "PC Nhà (Wi-Fi LAN)", proto: "http", host: "192.168.1.6", port: 8444 },
+    { id: "pc_work_vpn", name: "PC Tailscale VPN", proto: "http", host: "100.70.187.31", port: 8444 },
   ];
 
   const cap = typeof window !== "undefined" ? window.Capacitor : null;
@@ -181,6 +182,7 @@
     setPill("pill-motion", !!(plugins?.MTMotion || plugins?.Motion), (plugins?.MTMotion || plugins?.Motion) ? "CoreMotion ✓" : "CoreMotion (iOS)");
     setPill("pill-haptic", !!plugins?.Haptics, plugins?.Haptics ? "Taptic ✓" : "Taptic (iOS)");
     setPill("pill-awake", !!plugins?.KeepAwake, plugins?.KeepAwake ? "KeepAwake ✓" : "KeepAwake (iOS)");
+    setPill("pill-speech", !!plugins?.MTSpeech, plugins?.MTSpeech ? "Speech ✓" : "Mic iOS");
   }
 
   function initAutoConnect() {
@@ -321,6 +323,55 @@
         }
       } else {
         if (diag) diag.textContent = "Chưa phát hiện Capacitor Native (CoreMotion sẽ hoạt động trong app .ipa trên iOS).";
+      }
+    });
+
+    let speechListening = false;
+    let speechHandles = [];
+    const clearSpeechHandles = async () => {
+      const list = speechHandles.splice(0, speechHandles.length);
+      for (const h of list) {
+        try { if (h && typeof h.remove === "function") await h.remove(); } catch (_) {}
+      }
+    };
+    document.getElementById("btn-test-speech")?.addEventListener("click", async () => {
+      const nativeSpeech = plugins?.MTSpeech;
+      if (!nativeSpeech || typeof nativeSpeech.start !== "function") {
+        if (diag) diag.textContent = "Chưa phát hiện Native Speech (MTSpeech sẽ hoạt động sau khi build bản .ipa v2.9.8 trên iOS).";
+        return;
+      }
+      if (speechListening) {
+        speechListening = false;
+        try { await nativeSpeech.stop(); } catch (_) {}
+        if (diag) diag.textContent = "⏳ Đang chốt câu vừa nói...";
+        return;
+      }
+      await clearSpeechHandles();
+      try {
+        speechHandles.push(await nativeSpeech.addListener("partial", (ev) => {
+          if (diag && ev?.text) diag.textContent = `🎙️ Đang nghe: "${ev.text}"`;
+        }));
+        speechHandles.push(await nativeSpeech.addListener("final", async (ev) => {
+          speechListening = false;
+          await clearSpeechHandles();
+          if (diag) {
+            diag.textContent = ev?.text
+              ? `✓ Mic iOS nhận diện: "${ev.text}"`
+              : "Mic iOS sẵn sàng (chưa nghe thấy lời nói rõ).";
+          }
+        }));
+        speechHandles.push(await nativeSpeech.addListener("error", async (ev) => {
+          speechListening = false;
+          await clearSpeechHandles();
+          if (diag) diag.textContent = `Lỗi Mic iOS: ${ev?.message || "Không xác định"}`;
+        }));
+        speechListening = true;
+        if (diag) diag.textContent = "🎙️ Đang nghe tiếng Việt (vi-VN)... nói thử rồi bấm lại để dừng.";
+        await nativeSpeech.start({ lang: "vi-VN" });
+      } catch (err) {
+        speechListening = false;
+        await clearSpeechHandles();
+        if (diag) diag.textContent = `Lỗi mở Mic iOS: ${err?.message || err}`;
       }
     });
   }

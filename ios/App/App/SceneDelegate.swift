@@ -1,6 +1,8 @@
 import UIKit
 import Capacitor
 import CoreMotion
+import Speech
+import AVFoundation
 
 @objc(MTMotionPlugin)
 public class MTMotionPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -66,9 +68,227 @@ public class MTMotionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+@objc(MTSpeechPlugin)
+public class MTSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MTSpeechPlugin"
+    public let jsName = "MTSpeech"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "abort", returnType: CAPPluginReturnPromise)
+    ]
+
+    private let audioEngine = AVAudioEngine()
+    private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var recognitionTask: SFSpeechRecognitionTask?
+    private var speechRecognizer: SFSpeechRecognizer?
+    private var silenceTimer: Timer?
+    private var maxTimer: Timer?
+    private var lastTranscript = ""
+    private var isListening = false
+    private var isAborted = false
+    private var hasDeliveredFinal = false
+
+    @objc public func isAvailable(_ call: CAPPluginCall) {
+        call.resolve([
+            "available": true,
+            "status": SFSpeechRecognizer.authorizationStatus().rawValue
+        ])
+    }
+
+    @objc public func start(_ call: CAPPluginCall) {
+        let lang = call.getString("lang") ?? "vi-VN"
+        SFSpeechRecognizer.requestAuthorization { [weak self] authStatus in
+            guard let self = self else { return }
+            guard authStatus == .authorized else {
+                call.reject("Chưa cấp quyền Nhận dạng giọng nói (Cài đặt → MinhThu Touchpad → Nhận dạng giọng nói).")
+                return
+            }
+            AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
+                guard let self = self else { return }
+                guard granted else {
+                    call.reject("Chưa cấp quyền Micro (Cài đặt → MinhThu Touchpad → Micro).")
+                    return
+                }
+                DispatchQueue.main.async {
+                    self.startSessionOnMain(lang: lang, call: call)
+                }
+            }
+        }
+    }
+
+    private func startSessionOnMain(lang: String, call: CAPPluginCall) {
+        cleanupSession(cancelTask: true)
+        lastTranscript = ""
+        isAborted = false
+        hasDeliveredFinal = false
+
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: lang))
+            ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+            ?? SFSpeechRecognizer()
+        guard let recognizer = recognizer else {
+            call.reject("Thiết bị không hỗ trợ SFSpeechRecognizer.")
+            return
+        }
+        guard recognizer.isAvailable else {
+            call.reject("Bộ nhận dạng giọng nói iOS tạm thời chưa sẵn sàng — kiểm tra Siri/Đọc chính tả hoặc mạng.")
+            return
+        }
+        speechRecognizer = recognizer
+
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+        } catch {
+            call.reject("Không mở được phiên âm thanh iOS: \(error.localizedDescription)")
+            return
+        }
+
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.shouldReportPartialResults = true
+        recognitionRequest = req
+
+        let inputNode = audioEngine.inputNode
+        let recordingFormat = inputNode.outputFormat(forBus: 0)
+        guard recordingFormat.sampleRate > 0 && recordingFormat.channelCount > 0 else {
+            cleanupSession(cancelTask: true)
+            call.reject("Không lấy được luồng Micro phần cứng iPhone.")
+            return
+        }
+
+        inputNode.removeTap(onBus: 0)
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { [weak req] buffer, _ in
+            req?.append(buffer)
+        }
+
+        audioEngine.prepare()
+        do {
+            try audioEngine.start()
+        } catch {
+            cleanupSession(cancelTask: true)
+            call.reject("Không khởi động được bộ thu âm: \(error.localizedDescription)")
+            return
+        }
+
+        isListening = true
+        notifyListeners("state", data: ["state": "started"])
+
+        recognitionTask = recognizer.recognitionTask(with: req) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let result = result {
+                    let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !text.isEmpty {
+                        self.lastTranscript = text
+                        self.notifyListeners("partial", data: ["text": text])
+                        self.resetSilenceTimer()
+                    }
+                    if result.isFinal {
+                        self.deliverFinalAndCleanup()
+                        return
+                    }
+                }
+                if let error = error {
+                    if !self.hasDeliveredFinal {
+                        if !self.isAborted && !self.lastTranscript.isEmpty {
+                            self.deliverFinalAndCleanup()
+                        } else if !self.isAborted {
+                            self.notifyListeners("error", data: ["message": error.localizedDescription])
+                            self.cleanupSession(cancelTask: true)
+                        }
+                    }
+                }
+            }
+        }
+
+        maxTimer = Timer.scheduledTimer(withTimeInterval: 14.0, repeats: false) { [weak self] _ in
+            self?.finishNormally()
+        }
+
+        call.resolve([
+            "ok": true,
+            "lang": recognizer.locale.identifier
+        ])
+    }
+
+    @objc public func stop(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.finishNormally()
+            call.resolve(["ok": true])
+        }
+    }
+
+    @objc public func abort(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.isAborted = true
+            self.hasDeliveredFinal = true
+            self.cleanupSession(cancelTask: true)
+            self.notifyListeners("state", data: ["state": "aborted"])
+            call.resolve(["ok": true])
+        }
+    }
+
+    private func resetSilenceTimer() {
+        silenceTimer?.invalidate()
+        silenceTimer = Timer.scheduledTimer(withTimeInterval: 1.8, repeats: false) { [weak self] _ in
+            self?.finishNormally()
+        }
+    }
+
+    private func finishNormally() {
+        silenceTimer?.invalidate()
+        silenceTimer = nil
+        maxTimer?.invalidate()
+        maxTimer = nil
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
+        audioEngine.inputNode.removeTap(onBus: 0)
+        recognitionRequest?.endAudio()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            guard let self = self, !self.hasDeliveredFinal && !self.isAborted else { return }
+            self.deliverFinalAndCleanup()
+        }
+    }
+
+    private func deliverFinalAndCleanup() {
+        guard !hasDeliveredFinal else { return }
+        hasDeliveredFinal = true
+        let finalText = lastTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleanupSession(cancelTask: false)
+        notifyListeners("final", data: ["text": finalText])
+    }
+
+    private func cleanupSession(cancelTask: Bool) {
+        silenceTimer?.invalidate()
+        silenceTimer = nil
+        maxTimer?.invalidate()
+        maxTimer = nil
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
+        audioEngine.inputNode.removeTap(onBus: 0)
+        recognitionRequest?.endAudio()
+        if cancelTask {
+            recognitionTask?.cancel()
+        }
+        recognitionRequest = nil
+        recognitionTask = nil
+        isListening = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    deinit {
+        cleanupSession(cancelTask: true)
+    }
+}
+
 class MTBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(MTMotionPlugin())
+        bridge?.registerPluginInstance(MTSpeechPlugin())
     }
 }
 
