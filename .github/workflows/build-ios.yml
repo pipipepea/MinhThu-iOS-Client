@@ -1,0 +1,64 @@
+name: Build Unsigned IPA for iOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install npm dependencies and sync Capacitor iOS
+        run: |
+          npm install
+          npx cap sync ios
+
+      - name: Build unsigned Release archive (SPM or CocoaPods)
+        run: |
+          if [ -f "ios/App/Podfile" ]; then
+            cd ios/App && pod install && cd ../..
+            xcodebuild -workspace ios/App/App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              archive
+          else
+            xcodebuild -project ios/App/App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -resolvePackageDependencies
+            xcodebuild -project ios/App/App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              archive
+          fi
+
+      - name: Package MinhThu_Touchpad_iOS.ipa
+        run: |
+          rm -rf Payload MinhThu_Touchpad_iOS.ipa
+          mkdir -p Payload
+          cp -r "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" Payload/
+          zip -r MinhThu_Touchpad_iOS.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinhThu_Touchpad_iOS
+          path: MinhThu_Touchpad_iOS.ipa

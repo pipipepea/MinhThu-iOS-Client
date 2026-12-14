@@ -1,0 +1,14 @@
+{
+  "appId": "com.minhthu.touchpad",
+  "appName": "MinhThu Touchpad",
+  "webDir": "www",
+  "server": {
+    "allowNavigation": ["*"],
+    "cleartext": true
+  },
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false
+  }
+}

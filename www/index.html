@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>MinhThu 3D Mouse · iOS Client</title>
+  <link rel="stylesheet" href="./launcher.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+  <main class="shell">
+    <header class="hero glass">
+      <div class="hero-top">
+        <div>
+          <span class="ver-badge">iOS / iPadOS · v2.9.7 Hybrid</span>
+          <h1>MinhThu 3D Mouse</h1>
+          <p class="sub">Chạm để kết nối tới PC qua LAN hoặc Tailscale VPN · Tự cập nhật giao diện theo PC</p>
+        </div>
+        <button id="btn-refresh-all" type="button" class="btn-icon" title="Quét lại các PC đã lưu">↻</button>
+      </div>
+      <div class="cap-pills" id="cap-pills">
+        <span class="cap-pill" id="pill-cap">WebView</span>
+        <span class="cap-pill" id="pill-motion">CoreMotion</span>
+        <span class="cap-pill" id="pill-haptic">Taptic</span>
+        <span class="cap-pill" id="pill-awake">KeepAwake</span>
+      </div>
+    </header>
+
+    <section id="auto-banner" class="auto-banner glass" hidden>
+      <div class="auto-text">
+        <strong id="auto-label">Đang tự động kết nối...</strong>
+        <span id="auto-sub">Mở máy tính gần nhất</span>
+      </div>
+      <button id="btn-cancel-auto" type="button" class="btn-danger-sm">Hủy</button>
+    </section>
+
+    <section class="glass card">
+      <div class="card-hdr">
+        <h2>Danh sách Máy tính (PC)</h2>
+        <label class="toggle-row">
+          <input type="checkbox" id="chk-auto-connect" />
+          <span>Tự vào PC gần nhất</span>
+        </label>
+      </div>
+      <div id="pc-list" class="pc-list"></div>
+    </section>
+
+    <section class="glass card">
+      <h2>Thêm / Kết nối nhanh PC mới</h2>
+      <form id="frm-add-pc" class="form-grid" autocomplete="off">
+        <label class="field">
+          <span>Tên gợi nhớ</span>
+          <input id="inp-pc-name" type="text" placeholder="VD: PC Nhà (LAN) hoặc PC Công ty" maxlength="40" />
+        </label>
+        <div class="row-2">
+          <label class="field flex-1">
+            <span>Địa chỉ IP hoặc Link server</span>
+            <input id="inp-pc-host" type="text" placeholder="192.168.1.6 hoặc 100.x.y.z" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+          </label>
+          <label class="field w-port">
+            <span>Cổng</span>
+            <input id="inp-pc-port" type="number" min="1" max="65535" value="8444" />
+          </label>
+        </div>
+        <div class="proto-row">
+          <button type="button" class="proto-btn active" data-proto="http">HTTP :8444 (Nhanh · Gyro gốc OK)</button>
+          <button type="button" class="proto-btn" data-proto="https">HTTPS :8443</button>
+        </div>
+        <button type="submit" class="btn-primary">➕ Lưu &amp; Kết nối ngay</button>
+      </form>
+    </section>
+
+    <section class="glass card">
+      <h2>Kiểm tra Phần cứng iOS (Native)</h2>
+      <div class="native-btns">
+        <button type="button" id="btn-test-haptic" class="btn-ghost">📳 Thử rung Taptic</button>
+        <button type="button" id="btn-test-motion" class="btn-ghost">🧭 Kiểm tra CoreMotion</button>
+      </div>
+      <div id="native-diag" class="diag-box">Sẵn sàng kiểm tra cảm biến &amp; rung phần cứng trên iPhone / iPad.</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="./launcher.js"></script>
+</body>
+</html>
