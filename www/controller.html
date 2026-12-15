@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>3D Mouse Touchpad Pro — CAD Controller</title>
+    <link rel="stylesheet" href="static/app.css?v=111">
+    <link rel="stylesheet" href="static/standby_screen.css?v=10">
+</head>
+<body class="theme-inventor">
+    <canvas id="ui-fx-canvas" aria-hidden="true"></canvas>
+    <button type="button" id="floating-land-bars-btn" aria-label="Hiện hoặc ẩn thanh Tab và Header (giữ 5 giây mở Cài đặt)" title="Chạm: Hiện / Ẩn thanh Tab &amp; Header · Giữ 5s: Mở Cài đặt" aria-pressed="false">☰</button>
+    <button type="button" id="floating-rotate-lock-btn" aria-label="Chọn hướng xoay màn hình (Dọc / +90° / -90°)" title="Chạm: Chọn Dọc / +90° / -90° · Giữ 0.5s: Đảo nhanh 180°" aria-pressed="false" aria-expanded="false">🔄</button>
+    <div id="rotate-mode-popover" class="rotate-mode-popover" role="menu" aria-label="Chọn hướng xoay màn hình" hidden>
+        <button type="button" class="rot-opt-btn active" id="btn-rot-portrait" data-rot-angle="0" role="menuitem">📱 Dọc</button>
+        <button type="button" class="rot-opt-btn" id="btn-rot-plus90" data-rot-angle="90" role="menuitem">↻ +90°</button>
+        <button type="button" class="rot-opt-btn" id="btn-rot-minus90" data-rot-angle="270" role="menuitem">↺ -90°</button>
+    </div>
+
+    <!-- HEADER BAR -->
+    <header>
+        <div class="status-pill">
+            <div class="status-dot" id="status-dot"></div>
+            <div class="status-meta">
+                <span id="status-text">Chờ...</span>
+                <span class="ping-badge" id="ping-badge">--ms</span>
+            </div>
+        </div>
+
+        <div class="app-profile-selector" id="btn-select-profile" hidden style="display:none">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+            <span id="label-active-app">Inventor</span>
+        </div>
+
+        <span id="studio-custom-badge"></span>
+        <button class="icon-btn sensor-perm-btn" id="btn-header-sensor-perm" type="button" aria-label="Cấp quyền truy cập cảm biến" title="Cấp quyền cảm biến con quay (Gyro)">
+            <span>🧭</span><span>Cảm biến</span>
+        </button>
+        <button class="icon-btn" id="btn-header-voice" type="button" aria-label="Nói tiếng Việt hoặc Lệnh CAD (Mic)" title="Mic nhanh (Native iOS / Voice CAD)">🎙️</button>
+        <button class="icon-btn" id="btn-toggle-surface-style" aria-label="Đổi giao diện Sáng / Cyber Glass" title="Đổi giao diện Sáng / Cyber Glass">☀️</button>
+        <button class="icon-btn" id="btn-header-standby" type="button" aria-label="Mở Màn hình chờ thông minh" title="Màn hình chờ: Đồng hồ, Thời tiết, Giá vàng VN &amp; Nhắc lịch">🌙</button>
+        <button class="icon-btn" id="btn-header-rotate-lock" type="button" aria-label="Chọn hướng xoay màn hình (Dọc / +90° / -90°)" title="Chọn hướng xoay màn hình: Dọc / +90° / -90° (khóa cứng chống tự xoay)" aria-pressed="false" aria-expanded="false">🔄</button>
+        <button class="icon-btn" id="btn-phone-upload" aria-label="Trao đổi ảnh & file LAN" title="Gửi & Nhận Ảnh / File qua LAN" style="position:relative">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+            </svg>
+            <span id="phone-transfer-badge" class="transfer-badge" hidden></span>
+        </button>
+        <input type="file" id="phone-upload-input" multiple style="display:none" />
+    </header>
+
+    <!-- SEGMENTED TABS (Trackpad mặc định, bỏ tab Nhập liệu vì đã tích hợp vào Trackpad) -->
+    <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="tab-trackpad">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M6 21h12"/><path d="M12 17v4"/>
+            </svg>
+            Trackpad
+        </button>
+        <button class="tab-btn" data-tab="tab-orbit">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
+            </svg>
+            3D Orbit
+        </button>
+        <button class="tab-btn" data-tab="tab-quickpad">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="4" height="5" rx="1"/>
+                <rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="4" height="5" rx="1"/>
+                <rect x="3" y="17" width="5" height="4" rx="1"/><rect x="10" y="17" width="5" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/>
+            </svg>
+            Lệnh Nhanh
+        </button>
+        <button class="tab-btn" data-tab="tab-mirror" id="btn-tab-mirror">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><circle cx="12" cy="11" r="2.2"/>
+            </svg>
+            Menu PC<span class="tab-cmd-dot" id="mirror-cmd-dot"></span>
+        </button>
+        <button class="tab-btn" data-tab="tab-gamepad" id="btn-tab-gamepad">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="4"/>
+                <path d="M6 12h4M8 10v4"/>
+                <circle cx="15.5" cy="11" r="1"/><circle cx="18" cy="13" r="1"/>
+            </svg>
+            Tay cầm
+        </button>
+        <button class="tab-btn" data-tab="tab-drawpad" id="btn-tab-drawpad">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+            Bảng vẽ
+        </button>
+        <button class="tab-btn" data-tab="tab-pro3d" hidden style="display:none">Pro3D · 6DoF</button>
+    </nav>
+    <button type="button" id="tabbar-reveal-pill" aria-label="Hiện thanh Tab" title="Chạm để hiện Thanh Tab"><span></span></button>
+
+    <!-- VIEWPORT CONTENT -->
+    <main class="viewport">
+        <section class="tab-pane" id="tab-pro3d" hidden style="display:none;overflow-y:auto;touch-action:pan-y">
+            <strong>Pro3D · Camera Inventor · 6DoF</strong>
+            <p style="font-size:12px">Giữ và kéo nhiều trục cùng lúc. Thả tay để dừng. Chọn cửa sổ Inventor trên PC trước khi dùng.</p>
+            <div id="six-axis-controls" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
+            <label>Độ nhạy Pro3D: <output id="six-gain-value">2</output>×<input id="six-gain" type="range" min="0.5" max="8" step="0.5" value="2" style="width:100%;height:40px"></label>
+            <div style="font-size:12px;font-weight:700;margin-top:10px;color:var(--text-secondary);display:flex;justify-content:space-between">
+                <span>ĐẢO HƯỚNG TỪNG TRỤC 6DOF:</span>
+                <span style="font-size:11px;color:var(--accent);cursor:pointer" id="btn-quick-open-telemetry">Mở bảng giám sát 📡</span>
+            </div>
+            <div class="six-invert-grid" style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;margin:6px 0 10px 0">
+                <button class="sub-bar-btn" id="six-inv-rx" type="button" style="min-height:42px;font-size:12px">Đảo Rx: TẮT</button>
+                <button class="sub-bar-btn" id="six-inv-ry" type="button" style="min-height:42px;font-size:12px">Đảo Ry: TẮT</button>
+                <button class="sub-bar-btn" id="six-inv-rz" type="button" style="min-height:42px;font-size:12px">Đảo Rz: TẮT</button>
+                <button class="sub-bar-btn" id="six-inv-tx" type="button" style="min-height:42px;font-size:12px">Đảo X: TẮT</button>
+                <button class="sub-bar-btn" id="six-inv-ty" type="button" style="min-height:42px;font-size:12px">Đảo Y: TẮT</button>
+                <button class="sub-bar-btn" id="six-inv-tz" type="button" style="min-height:42px;font-size:12px">Đảo Z: TẮT</button>
+            </div>
+            <button class="sub-bar-btn" id="six-enable-sensors">Bật / kiểm tra cảm biến Android</button>
+            <button class="sub-bar-btn" id="six-hold-sensors" style="touch-action:none;min-height:60px">Giữ để xoay bằng cảm biến</button>
+            <p id="six-sensor-status" role="status">Cảm biến: đang chờ dữ liệu</p>
+            <button class="sub-bar-btn" id="six-axis-stop">Dừng tất cả trục</button>
+            <p id="six-axis-status" role="status">Chưa kiểm tra kết nối camera Inventor.</p>
+        </section>
+
+
+        <!-- TAB 3: QUICKPAD 3x3 CONTEXTUAL INVENTOR COMMANDS -->
+        <section class="tab-pane" id="tab-quickpad">
+            <div class="qp-topbar">
+                <button class="qp-app-chip" id="btn-qp-profile" type="button" title="Đổi phần mềm CAD">
+                    <span class="qp-app-dot"></span>
+                    <span id="qp-profile-name">Auto: Inventor</span>
+                </button>
+                <div class="qp-ctx-pill" id="qp-context-pill">Chờ ngữ cảnh CAD...</div>
+            </div>
+            <div class="qp-ai-bar" id="qp-ai-bar">
+                <div class="qp-ai-hdr">
+                    <span id="qp-ai-title">🧠 AI Gợi ý thói quen</span>
+                    <div class="qp-ai-actions">
+                        <button type="button" class="qp-mini-toggle" id="btn-qp-report" title="Xem bảng tổng hợp phím hay dùng & biểu đồ theo từng phần mềm">📊 Báo cáo</button>
+                        <button type="button" class="qp-mini-toggle" id="btn-qp-replace-mode" title="Bật để chạm bất kỳ ô nào và thay bằng lệnh hay dùng">⚡ Đổi phím</button>
+                        <button type="button" class="qp-mini-toggle" id="btn-qp-auto-opt" title="Tự động tối ưu Top 9 theo thói quen (giữ nguyên các ô đã ghim)">✨ Tối ưu 9</button>
+                        <button type="button" class="qp-mini-toggle" id="btn-qp-undo-opt" style="display:none;color:#fbbf24;border-color:rgba(251,191,36,0.45)">↩ Hoàn tác</button>
+                        <button type="button" class="qp-mini-toggle" id="btn-qp-ai-collapse">Thu gọn</button>
+                    </div>
+                </div>
+                <div class="qp-ai-chips" id="qp-ai-chips"></div>
+                <div id="qp-ai-report-box" style="display:none;margin-top:6px;padding:8px;border-radius:10px;background:rgba(8,14,26,0.88);border:1px solid rgba(56,189,248,0.28);max-height:200px;overflow-y:auto"></div>
+                <div class="qp-ai-rec-banner" id="qp-ai-rec-banner" style="display:none">
+                    <span id="qp-ai-rec-text"></span>
+                    <button type="button" id="btn-qp-apply-rec">Đưa vào phím</button>
+                </div>
+            </div>
+            <div class="qp-scroll-wrap">
+                <div class="qp-grid" id="quickpad-grid" aria-label="Bảng lệnh nhanh theo cửa sổ đang làm việc"></div>
+            </div>
+            <div class="qp-footer-hint" id="qp-footer-hint">9 nút tự động đổi tức thì theo Mặt · Cạnh · Sketch · Lệnh trong Inventor</div>
+        </section>
+
+        <!-- TAB 1: 3D CAD SPACEMOUSE -->
+        <section class="tab-pane" id="tab-orbit">
+            <div class="orbit-workspace" id="orbit-workspace">
+                <div class="tool-ribbon" id="macro-ribbon" aria-label="Phím tắt theo phần mềm"></div>
+                <div class="orbit-touch-canvas" id="orbit-canvas">
+                    <div class="cad-watermark" aria-hidden="true"><strong id="cad-watermark-mark">I</strong><span id="cad-watermark-name">Inventor</span></div>
+                    <div class="control-zones" id="control-zones">
+                    <!-- VÙNG 1: PAN (Nửa trên) -->
+                    <div class="control-zone pan-zone" data-action="pan" id="zone-pan">
+                        <div class="zone-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke="currentColor">
+                                <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+                            </svg>
+                        </div>
+                        <div class="zone-title">TRƯỢT (PAN)</div>
+                        <div class="zone-desc">Chạm giữ &amp; nghiêng máy để trượt mô hình</div>
+                    </div>
+
+                    <!-- VÙNG 2: ORBIT (Nửa dưới) -->
+                    <div class="control-zone orbit-zone" data-action="orbit" id="zone-orbit">
+                        <div class="zone-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke="currentColor">
+                                <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
+                            </svg>
+                        </div>
+                        <div class="zone-title">XOAY 3D (ORBIT)</div>
+                        <div class="zone-desc">Chạm giữ &amp; nghiêng máy để xoay góc nhìn 3D</div>
+                    </div>
+
+                    <!-- VÙNG 3: ZOOM MƯỢT (Vuốt trượt lên / xuống) -->
+                    <div class="control-zone zoom-zone" data-action="smooth_zoom" id="zone-zoom">
+                        <div class="zoom-neon-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke="currentColor">
+                                <circle cx="11" cy="11" r="7"/>
+                                <line x1="21" y1="21" x2="16" y2="16"/>
+                                <line x1="11" y1="8" x2="11" y2="14"/>
+                                <line x1="8" y1="11" x2="14" y2="11"/>
+                            </svg>
+                        </div>
+                        <div class="zoom-title">ZOOM</div>
+                        <div style="font-size:0.95rem;font-weight:900;opacity:0.95;margin:3px 0 1px 0;">▲ +</div>
+                        <div class="zoom-desc" style="line-height:1.2">Vuốt trượt<br>lên / xuống</div>
+                        <div style="font-size:0.95rem;font-weight:900;opacity:0.95;margin:1px 0 3px 0;">▼ −</div>
+                    </div>
+                    </div>
+                    <button class="fit-view-float" id="btn-fit-view" type="button" aria-label="Fit View, đưa mô hình về vừa khung">FIT VIEW<br><span id="lbl-fit-key">F6</span></button>
+                    <!-- Bottom-Left Elongated Software Selector Capsule with Logo -->
+                    <div class="orbit-profile-tile is-auto" id="btn-orbit-profile-tile" role="button" aria-label="Chọn phần mềm đang điều khiển" title="Đổi phần mềm CAD / Ứng dụng">
+                        <span class="opt-app-icon" id="orbit-app-icon"></span>
+                        <div class="opt-text-wrap">
+                            <span class="opt-name" id="lbl-orbit-profile-name">Inventor</span>
+                            <span class="opt-sub"><span class="opt-auto-dot" id="orbit-app-auto-dot"></span><span id="lbl-orbit-profile-mode">AUTO</span></span>
+                        </div>
+                        <svg class="opt-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapsible Bottom Pull-Up Drawer: Gyro, Swap XY, Invert Y, Invert X, Telemetry -->
+            <div class="orbit-sub-drawer" id="orbit-sub-drawer" aria-expanded="false">
+                <button type="button" class="orbit-sub-handle" id="orbit-sub-handle" aria-label="Vuốt lên hoặc chạm để mở thanh Gyro và Đổi trục 3D" title="Vuốt lên / Chạm: Mở thanh Gyro &amp; Đổi trục">
+                    <span class="orbit-sub-grip" aria-hidden="true"></span>
+                    <span class="orbit-sub-handle-lbl" id="orbit-sub-handle-lbl">▲ Gyro · Tab</span>
+                </button>
+                <div class="orbit-sub-bar" id="orbit-sub-bar">
+                    <button class="sub-bar-btn" id="btn-sub-gyro-toggle" style="flex:1;min-height:38px">
+                        <span id="lbl-gyro-quick">Gyro: BẬT</span>
+                    </button>
+                    <button class="sub-bar-btn" id="btn-sub-swap-xy" type="button" style="flex:1.3;min-height:38px;font-weight:700;color:#38bdf8;border-color:rgba(56,189,248,0.5)">
+                        <span id="lbl-swap-quick">🔄 Đổi Trục X⇄Y: TẮT</span>
+                    </button>
+                    <button class="sub-bar-btn" id="btn-sub-inv-y" type="button" style="flex:1;min-height:38px">
+                        <span id="lbl-invy-quick">↕ Đảo Dọc: TẮT</span>
+                    </button>
+                    <button class="sub-bar-btn" id="btn-sub-inv-x" type="button" style="flex:1;min-height:38px">
+                        <span id="lbl-invx-quick">↔ Đảo Ngang: TẮT</span>
+                    </button>
+                    <button class="sub-bar-btn" id="btn-sub-open-telemetry" type="button" style="min-height:38px;padding:0 10px;color:#a855f7;border-color:rgba(168,85,247,0.4)">
+                        <span>📡 Giám Sát</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: PRECISION TRACKPAD -->
+        <section class="tab-pane active" id="tab-trackpad">
+            <div class="tp-main-stage" id="tp-main-stage">
+            <div class="tp-workspace" id="tp-workspace">
+            <div class="trackpad-container">
+                <div class="trackpad-surface" id="tp-surface">
+                    <!-- Top-Left Cursor Loupe / Magnifier Button -->
+                    <div class="tp-loupe-wrap" id="tp-loupe-wrap">
+                        <button type="button" class="tp-loupe-btn" id="tp-loupe-btn" aria-label="Bật/Tắt kính lúp soi con trỏ PC" title="Kính lúp soi con trỏ PC">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <path d="M21 21l-4.35-4.35"></path>
+                                <path d="M11 8v6M8 11h6" stroke-width="1.8" opacity="0.8"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <!-- Top-Left CAD Quick Bar & Adaptive Deck Toggles (Below Loupe) -->
+                    <div class="tp-cad-toggle-wrap" id="tp-cad-toggle-wrap">
+                        <button type="button" class="tp-cad-toggle-btn" id="btn-tp-cad-bar-toggle" aria-label="Bật/tắt thanh nút CAD Orbit & Pan trên Trackpad" title="Chạm: Bật/tắt thanh 3D · Giữ 1s: Đổi cạnh · Giữ 8s: Sửa bố cục kéo-thả toàn trang">
+                            <span>3D</span>
+                        </button>
+                        <button type="button" class="tp-cad-toggle-btn" id="btn-tp-adapt-toggle" aria-label="Bật/tắt bảng phím thích ứng ngữ cảnh trên Trackpad" title="Bật/tắt bảng phím thích ứng (Lệnh theo app · 123 · Phím thay bàn phím)">
+                            <span>⚡</span>
+                        </button>
+                    </div>
+                    <!-- Floating Draggable & Auto-Dodging PiP Loupe Window -->
+                    <div class="tp-loupe-pop pos-tl" id="tp-loupe-pop" aria-hidden="true">
+                        <div class="tp-loupe-hdr" id="tp-loupe-hdr" title="Kéo để di chuyển kính lúp sang góc khác">
+                            <span class="tp-loupe-grip" aria-hidden="true">⋮⋮</span>
+                            <span class="tp-loupe-coords" id="tp-loupe-coords">Soi con trỏ...</span>
+                            <div class="tp-loupe-ctrls">
+                                <button type="button" class="tp-loupe-mini" id="tp-loupe-zoom" title="Đổi mức phóng đại kính lúp">1.5×</button>
+                                <button type="button" class="tp-loupe-mini" id="tp-loupe-close" title="Thu gọn kính lúp">✕</button>
+                            </div>
+                        </div>
+                        <div class="tp-loupe-view">
+                            <img id="tp-loupe-img" alt="Kính lúp con trỏ PC" draggable="false" style="display:none">
+                            <div class="tp-loupe-crosshair" id="tp-loupe-crosshair"></div>
+                            <div class="tp-loupe-wait" id="tp-loupe-wait">Đang bám con trỏ PC...</div>
+                        </div>
+                    </div>
+
+                    <!-- Top-Right Circular CAD Corner Action FAB (Multi-Style Interactive Animation) -->
+                    <div class="tp-corner-cad-pill" id="tp-corner-cad-pill" data-fab-style="eyes" role="button" aria-label="Tác vụ nhanh: Kéo xuống mở Ô nhập lệnh · Kéo sang mở Numpad và Máy tính" title="Kéo xuống: Nhập lệnh · Kéo sang: Numpad & Máy tính">
+                        <div class="fab-anim-stage" id="fab-anim-stage" aria-hidden="true">
+                            <!-- Style 1/2/3: Eyes / Cat / Robot -->
+                            <div class="fab-eyes" id="fab-eyes">
+                                <span class="fab-eye"><span class="fab-pupil"></span></span>
+                                <span class="fab-eye"><span class="fab-pupil"></span></span>
+                            </div>
+                            <!-- Style 4: Radar Pointer -->
+                            <div class="fab-radar" id="fab-radar">
+                                <span class="fab-radar-ring"></span>
+                                <span class="fab-radar-needle" id="fab-radar-needle"></span>
+                                <span class="fab-radar-core"></span>
+                            </div>
+                            <!-- Style 5: Plasma Energy Orb -->
+                            <div class="fab-orb" id="fab-orb">
+                                <span class="fab-orb-core" id="fab-orb-core"></span>
+                            </div>
+                            <!-- Style 6: Classic CAD Keypad -->
+                            <svg class="fab-keypad-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#e0f2fe" stroke-width="2">
+                                <rect x="4" y="4" width="7" height="7" rx="1.6" fill="#38bdf8" fill-opacity="0.28"/>
+                                <rect x="13" y="4" width="7" height="7" rx="1.6"/>
+                                <path d="M5 16h14M8 20h8" stroke="#38bdf8" stroke-linecap="round"/>
+                            </svg>
+                            <!-- Style 7: Custom Emoji / Imported Image·GIF·SVG -->
+                            <div class="fab-custom-media" id="fab-custom-media">
+                                <span class="fab-custom-emoji" id="fab-custom-emoji">🐱</span>
+                                <img class="fab-custom-img" id="fab-custom-img" alt="Custom FAB" style="display:none" draggable="false" />
+                            </div>
+                        </div>
+                        <span class="fab-dir-down" id="fab-dir-v" title="Kéo xuống: Nhập lệnh">↓</span>
+                        <span class="fab-dir-left" id="fab-dir-h" title="Kéo sang: Numpad & Máy tính">←</span>
+                    </div>
+
+                    <div class="tp-gesture-hud" id="tp-gesture-hud" aria-hidden="true"></div>
+                    <div id="flow-edge-glow" class="flow-edge-glow" aria-hidden="true"></div>
+                    <div id="flow-target-pill" class="flow-target-pill" hidden>
+                        <span id="flow-target-label">⇄ Đang điều khiển máy khác</span>
+                        <button type="button" id="btn-flow-phone-home" class="flow-home-btn">↩ Về máy chính</button>
+                    </div>
+                    <div id="phone-kvm-pill" class="flow-target-pill" style="top:46px" hidden>
+                        <span id="phone-kvm-label">🔌 ESP32 KVM: Tắt (PC 1)</span>
+                        <button type="button" id="btn-phone-kvm-toggle" class="flow-home-btn">⇄ Sang PC 2</button>
+                    </div>
+                    <div id="hw-kb-hud-pill" class="hw-kb-hud-pill" data-hwkb-fx="pop_glow" hidden>
+                        <span class="hw-kb-hud-fx-ring" aria-hidden="true"></span>
+                        <button type="button" id="btn-hwkb-hud-open" class="hw-kb-hud-main" title="Mở dải phím chức năng F1-F12 & phím hệ thống">
+                            <span class="hw-kb-hud-dot" aria-hidden="true"></span>
+                            <strong id="hw-kb-hud-key" class="hw-kb-hud-keycap">Sẵn sàng</strong>
+                        </button>
+                        <button type="button" id="btn-hwkb-hud-off" class="hw-kb-hud-close" title="Chuyển về nhập cảm ứng">✕</button>
+                    </div>
+                    <div class="trackpad-hint" id="tp-hint-box">
+                        1 ngón: Di chuột · Chạm = Chuột trái<br>
+                        2 ngón: Cuộn mượt · Chụm/Tách = Zoom · Chạm = Chuột phải<br>
+                        3–4 ngón: Tùy chỉnh cử chỉ Windows & CAD trong Cài đặt
+                    </div>
+                    <button type="button" id="btn-tp-mic-fab" class="tp-mic-fab" aria-label="Mic nhanh trên Trackpad" title="Chạm để nói tiếng Việt hoặc lệnh CAD">🎙️</button>
+                </div>
+                <div class="wheel-strip" id="tp-wheel">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+                    <span style="font-size:0.6rem;color:var(--text-muted);font-weight:700">CUỘN</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </div>
+            </div>
+
+            <!-- Toggleable CAD Action Bar (Hold Orbit/Pan + Drag Trackpad, plus Quick CAD Drawing Keys) -->
+            <div class="tp-cad-bar" id="tp-cad-bar" hidden>
+                <button type="button" class="tp-cad-btn cad-hold cad-orbit" id="btn-tp-cad-orbit" data-cad-hold="orbit" title="Chạm giữ rồi di trên Trackpad để Xoay 3D (gạt lên để khóa 1 tay)">
+                    <span class="cad-main">🌀 Orbit</span>
+                    <span class="cad-sub" id="lbl-tp-cad-orbit">Giữ+Di</span>
+                </button>
+                <button type="button" class="tp-cad-btn cad-hold cad-pan" id="btn-tp-cad-pan" data-cad-hold="pan" title="Chạm giữ rồi di trên Trackpad để Kéo khung nhìn (gạt lên để khóa 1 tay)">
+                    <span class="cad-main">✋ Pan</span>
+                    <span class="cad-sub" id="lbl-tp-cad-pan">Giữ+Di</span>
+                </button>
+                <button type="button" class="tp-cad-btn cad-fn cad-fit" id="btn-tp-cad-fit" title="Zoom vừa khung hình (Fit / Home)">
+                    <span class="cad-main"><span class="cad-ico">🎯</span><span class="cad-txt">Fit</span></span>
+                </button>
+                <button type="button" class="tp-cad-btn cad-fn" id="btn-tp-cad-undo" title="Hoàn tác (Ctrl+Z)">
+                    <span class="cad-main"><span class="cad-ico">↩</span><span class="cad-txt">Undo</span></span>
+                </button>
+                <button type="button" class="tp-cad-btn cad-fn cad-esc" id="btn-tp-cad-esc" title="Hủy lệnh hiện tại (ESC)">
+                    <span class="cad-main"><span class="cad-txt">ESC</span></span>
+                </button>
+                <button type="button" class="tp-cad-btn cad-fn cad-enter" id="btn-tp-cad-enter" title="Xác nhận (Enter)">
+                    <span class="cad-main"><span class="cad-ico">↵</span><span class="cad-txt">Enter</span></span>
+                </button>
+                <button type="button" class="tp-cad-btn cad-fn cad-shift" id="btn-tp-cad-shift" title="Chạm giữ phím Shift (gạt lên để khóa giữ chọn nhiều đối tượng)">
+                    <span class="cad-main">⇧ Shift</span>
+                </button>
+            </div>
+            </div>
+            <!-- Context-Adaptive Keyboard Replacement Deck (Auto-syncs with PC app/CAD env & AI habits) -->
+            <div class="tp-adapt-deck" id="tp-adapt-deck" hidden>
+                <div class="tp-adapt-hdr">
+                    <span class="tp-adapt-env" id="tp-adapt-env-badge">⚡ Tự động</span>
+                    <div class="tp-adapt-tabs" id="tp-adapt-tabs">
+                        <button type="button" class="tp-adapt-tab active" data-adapt-mode="env">⚡ Lệnh</button>
+                        <button type="button" class="tp-adapt-tab" data-adapt-mode="numpad">🔢 123</button>
+                        <button type="button" class="tp-adapt-tab" data-adapt-mode="keys">⌨️ Phím</button>
+                    </div>
+                </div>
+                <!-- Mode 1: Context + AI-ranked Commands -->
+                <div class="tp-adapt-pane active" id="tp-adapt-pane-env" data-adapt-pane="env">
+                    <div class="tp-adapt-cmd-grid" id="tp-adapt-cmd-grid"></div>
+                </div>
+                <!-- Mode 2: Smart CAD Measurement Numpad -->
+                <div class="tp-adapt-pane" id="tp-adapt-pane-numpad" data-adapt-pane="numpad">
+                    <div class="tp-adapt-num-banner" id="tp-adapt-num-banner" hidden>
+                        <span id="tp-adapt-num-banner-txt">📏 Nhập số đo</span>
+                        <button type="button" id="btn-tp-adapt-num-cancel" class="tp-adapt-mini-link">Hủy</button>
+                    </div>
+                    <div class="tp-adapt-num-top">
+                        <div class="tp-adapt-presets">
+                            <button type="button" class="tp-adapt-pre" data-anum="PRESET:5">5</button>
+                            <button type="button" class="tp-adapt-pre" data-anum="PRESET:10">10</button>
+                            <button type="button" class="tp-adapt-pre" data-anum="PRESET:20">20</button>
+                            <button type="button" class="tp-adapt-pre" data-anum="PRESET:50">50</button>
+                        </div>
+                        <strong class="tp-adapt-num-val" id="tp-adapt-num-val">0</strong>
+                    </div>
+                    <div class="tp-adapt-num-grid" id="tp-adapt-num-grid">
+                        <button type="button" class="tp-adapt-key" data-anum="7">7</button>
+                        <button type="button" class="tp-adapt-key" data-anum="8">8</button>
+                        <button type="button" class="tp-adapt-key" data-anum="9">9</button>
+                        <button type="button" class="tp-adapt-key fn" data-anum="BACK">⌫</button>
+                        <button type="button" class="tp-adapt-key" data-anum="4">4</button>
+                        <button type="button" class="tp-adapt-key" data-anum="5">5</button>
+                        <button type="button" class="tp-adapt-key" data-anum="6">6</button>
+                        <button type="button" class="tp-adapt-key fn" data-anum="TAB">Tab</button>
+                        <button type="button" class="tp-adapt-key" data-anum="1">1</button>
+                        <button type="button" class="tp-adapt-key" data-anum="2">2</button>
+                        <button type="button" class="tp-adapt-key" data-anum="3">3</button>
+                        <button type="button" class="tp-adapt-key fn" data-anum="CLR">C</button>
+                        <button type="button" class="tp-adapt-key" data-anum="0">0</button>
+                        <button type="button" class="tp-adapt-key" data-anum=".">.</button>
+                        <button type="button" class="tp-adapt-key" data-anum="-">-</button>
+                        <button type="button" class="tp-adapt-key send" data-anum="SEND">↵ Gửi</button>
+                    </div>
+                </div>
+                <!-- Mode 3: Compact Physical-Keyboard Replacement -->
+                <div class="tp-adapt-pane" id="tp-adapt-pane-keys" data-adapt-pane="keys">
+                    <div class="tp-adapt-text-row">
+                        <input type="text" id="tp-adapt-text-inp" placeholder="Gõ lệnh/chữ gửi PC..." autocomplete="off" />
+                        <button type="button" class="tp-adapt-key fn" id="btn-tp-adapt-voice" title="Nhập bằng giọng nói">🎙️</button>
+                        <button type="button" class="tp-adapt-key send" id="btn-tp-adapt-text-send">Gửi</button>
+                    </div>
+                    <div class="tp-adapt-keys-grid" id="tp-adapt-keys-grid">
+                        <button type="button" class="tp-adapt-key mod" id="btn-tp-adapt-ctrl" data-amod="lctrl">Ctrl</button>
+                        <button type="button" class="tp-adapt-key mod" id="btn-tp-adapt-alt" data-amod="lalt">Alt</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="tab">Tab</button>
+                        <button type="button" class="tp-adapt-key del" data-akey="delete">Del</button>
+                        <button type="button" class="tp-adapt-key" data-akey="left">←</button>
+                        <button type="button" class="tp-adapt-key" data-akey="up">↑</button>
+                        <button type="button" class="tp-adapt-key" data-akey="down">↓</button>
+                        <button type="button" class="tp-adapt-key" data-akey="right">→</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="ctrl+c">Copy</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="ctrl+v">Paste</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="ctrl+s">Save</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="backspace">⌫</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="ctrl+f">Tìm</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="alt+tab">Đổi App</button>
+                        <button type="button" class="tp-adapt-key fn" data-akey="f2">F2</button>
+                        <button type="button" class="tp-adapt-key del" data-akey="esc">ESC</button>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <!-- Bottom Click Deck (Ergonomic Tactile Pads with Highlight Icons) -->
+            <div class="mouse-click-bar" id="tp-mouse-bar">
+                <button class="click-btn mc-left" id="btn-mouse-left" type="button">
+                    <span class="mc-top">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8">
+                            <rect x="6" y="3" width="12" height="18" rx="6" stroke="#64748b"/>
+                            <path d="M12 3v7H6V9a6 6 0 0 1 6-6z" fill="#38bdf8" stroke="#38bdf8"/>
+                            <path d="M6 10h12" stroke="#64748b"/>
+                        </svg>
+                        <span>CHUỘT TRÁI</span>
+                    </span>
+                    <span class="sub" id="lbl-left-lock">Gạt lên để Giữ</span>
+                </button>
+                <button class="click-btn mc-mid" id="btn-mouse-middle" type="button">
+                    <span class="mc-top">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8">
+                            <rect x="6" y="3" width="12" height="18" rx="6" stroke="#64748b"/>
+                            <rect x="10.2" y="5.5" width="3.6" height="6" rx="1.8" fill="#c084fc" stroke="#e9d5ff"/>
+                            <path d="M6 12h12" stroke="#475569"/>
+                        </svg>
+                        <span>GIỮA</span>
+                    </span>
+                    <span class="sub" id="lbl-mid-lock">MMB · Gạt lên</span>
+                </button>
+                <button class="click-btn mc-right" id="btn-mouse-right" type="button">
+                    <span class="mc-top">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8">
+                            <rect x="6" y="3" width="12" height="18" rx="6" stroke="#64748b"/>
+                            <path d="M12 3a6 6 0 0 1 6 6v1h-6V3z" fill="#34d399" stroke="#34d399"/>
+                            <path d="M6 10h12" stroke="#64748b"/>
+                        </svg>
+                        <span>CHUỘT PHẢI</span>
+                    </span>
+                    <span class="sub" id="lbl-right-lock">RMB · Gạt lên</span>
+                </button>
+            </div>
+
+            <!-- 8-Second Hold Progress Ring (Hold 3D 8s to enter Full-Page Layout Studio) -->
+            <div class="tp-edit-hold-ring" id="tp-edit-hold-ring" hidden aria-live="polite">
+                <div class="tp-edit-hold-top">
+                    <span id="tp-edit-hold-lbl">🎨 Giữ 8s sửa bố cục toàn trang</span>
+                    <strong id="tp-edit-hold-sec">8.0s</strong>
+                </div>
+                <div class="tp-edit-hold-track"><div class="tp-edit-hold-fill" id="tp-edit-hold-fill"></div></div>
+            </div>
+
+            <!-- Full-Page Trackpad Layout Studio Floating Toolbar -->
+            <div class="tp-layout-edit-bar" id="tp-layout-edit-bar" hidden>
+                <div class="tp-leb-row">
+                    <span class="tp-leb-title" id="tp-leb-title">🎨 Kéo thả &amp; Chạm phím 3D</span>
+                    <div class="tp-leb-actions">
+                        <button type="button" class="tp-leb-btn save" id="btn-tp-leb-save">✓ Lưu &amp; Thoát</button>
+                        <button type="button" class="tp-leb-btn" id="btn-tp-leb-cancel">✕ Hủy</button>
+                    </div>
+                </div>
+                <div class="tp-leb-tools">
+                    <button type="button" class="tp-leb-chip active" id="btn-tp-leb-snap">🧲 Lưới: BẬT</button>
+                    <button type="button" class="tp-leb-chip active" id="btn-tp-leb-reflow">✨ Co dãn: BẬT</button>
+                    <button type="button" class="tp-leb-chip" id="btn-tp-leb-add3d">➕ Thêm phím 3D</button>
+                    <button type="button" class="tp-leb-chip" id="btn-tp-leb-tog3d">🧊 3D</button>
+                    <button type="button" class="tp-leb-chip" id="btn-tp-leb-togadapt">⚡ Lệnh</button>
+                    <button type="button" class="tp-leb-chip warn" id="btn-tp-leb-reset">↺ Mặc định</button>
+                </div>
+            </div>
+
+            <!-- 3D Bar Key Configurator Modal (3-Tab Visual Picker) -->
+            <div class="tp-cadkey-backdrop" id="tp-cadkey-backdrop" hidden>
+                <div class="tp-cadkey-sheet" id="tp-cadkey-sheet" role="dialog" aria-modal="true" aria-labelledby="tp-cadkey-title">
+                    <div class="tp-cadkey-hdr">
+                        <strong id="tp-cadkey-title">⚙️ Cấu hình phím thanh 3D</strong>
+                        <button type="button" class="cfg-close-btn" id="btn-tp-cadkey-close" aria-label="Đóng">✕</button>
+                    </div>
+                    <div class="tp-cadkey-preview" id="tp-cadkey-preview">⚡ Chưa chọn phím / lệnh</div>
+                    <div class="tp-cadkey-name-row">
+                        <div class="tp-cadkey-field" style="flex:1;min-width:0">
+                            <label for="inp-tp-cadkey-label">Tên nút</label>
+                            <input type="text" id="inp-tp-cadkey-label" placeholder="Ví dụ: Extrude" maxlength="20" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="tp-cadkey-icons" id="tp-cadkey-icons" aria-label="Chọn biểu tượng nhanh"></div>
+                    <div class="tp-cadkey-tabs" id="tp-cadkey-tabs" role="tablist">
+                        <button type="button" class="tp-cadkey-tab active" data-ck-tab="kbd">⌨️ Bàn phím</button>
+                        <button type="button" class="tp-cadkey-tab" data-ck-tab="catalog">⚡ Thư viện lệnh</button>
+                        <button type="button" class="tp-cadkey-tab" data-ck-tab="custom">🧩 Nâng cao</button>
+                    </div>
+                    <div class="tp-cadkey-pane active" id="tp-cadkey-pane-kbd" data-ck-pane="kbd">
+                        <div class="tp-cadkey-mode-row" id="tp-cadkey-actionmode">
+                            <button type="button" class="tp-ck-mode active" data-ck-mode="tap">⚡ Bấm 1 lần</button>
+                            <button type="button" class="tp-ck-mode" data-ck-mode="hold_key">🔒 Nhấn giữ (nhả khi buông)</button>
+                        </div>
+                        <div class="tp-cadkey-mods" id="tp-cadkey-mods">
+                            <button type="button" class="tp-ck-mod" data-ck-mod="ctrl">Ctrl</button>
+                            <button type="button" class="tp-ck-mod" data-ck-mod="shift">Shift</button>
+                            <button type="button" class="tp-ck-mod" data-ck-mod="alt">Alt</button>
+                            <button type="button" class="tp-ck-mod" data-ck-mod="win">Win</button>
+                        </div>
+                        <div class="tp-cadkey-kbd" id="tp-cadkey-kbd"></div>
+                    </div>
+                    <div class="tp-cadkey-pane" id="tp-cadkey-pane-catalog" data-ck-pane="catalog">
+                        <input type="text" id="inp-tp-cadkey-search" class="tp-cadkey-search" placeholder="🔍 Tìm lệnh Inventor, AutoCAD, Windows..." autocomplete="off" />
+                        <div class="tp-cadkey-cats" id="tp-cadkey-cats"></div>
+                        <div class="tp-cadkey-catalog-grid" id="tp-cadkey-catalog-grid"></div>
+                    </div>
+                    <div class="tp-cadkey-pane" id="tp-cadkey-pane-custom" data-ck-pane="custom">
+                        <div class="tp-cadkey-field">
+                            <label for="inp-tp-cadkey-cmd">Lệnh / Phím tùy chỉnh (vd: ctrl+shift+k, cad:l, seq:wa, PartExtrudeCmd)</label>
+                            <input type="text" id="inp-tp-cadkey-cmd" placeholder="e / ctrl+z / cad:l / PartExtrudeCmd" autocomplete="off" />
+                        </div>
+                        <div class="tp-cadkey-presets" id="tp-cadkey-presets"></div>
+                    </div>
+                    <div class="tp-cadkey-controls">
+                        <button type="button" class="tp-cadkey-mini" id="btn-tp-cadkey-span">↔ Rộng: 1 ô</button>
+                        <button type="button" class="tp-cadkey-mini" id="btn-tp-cadkey-up">⬆ Lên</button>
+                        <button type="button" class="tp-cadkey-mini" id="btn-tp-cadkey-down">⬇ Xuống</button>
+                        <button type="button" class="tp-cadkey-mini" id="btn-tp-cadkey-vis">👁 Đang hiện</button>
+                        <button type="button" class="tp-cadkey-mini del" id="btn-tp-cadkey-del" hidden>🗑 Xóa</button>
+                    </div>
+                    <div class="tp-cadkey-footer">
+                        <button type="button" class="tp-cadkey-apply stay" id="btn-tp-cadkey-apply">+ Áp dụng, sửa tiếp</button>
+                        <button type="button" class="tp-cadkey-apply save-exit" id="btn-tp-cadkey-save-exit">✓ Lưu &amp; Dùng ngay</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide-in Drawer 1: Full-Width CAD Text / Command Input -->
+            <div class="tp-cad-drawer-right" id="tp-cad-input-drawer">
+                <div class="drawer-header" id="drawer-inp-header" style="gap:6px">
+                    <div class="drawer-title" id="drawer-inp-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:none;-webkit-user-select:none;touch-action:none" title="Vuốt xuống để ẩn · Giữ 8 giây để cấu hình &amp; sắp xếp các phím trong Ô Nhập Lệnh">📝 Ô Nhập Lệnh</div>
+                    <button type="button" class="qp-mini-toggle" id="drawer-btn-hwkb" title="Chế độ cầu nối bàn phím vật lý (gõ trực tiếp + phím chức năng)">⌨️ Phím VL</button>
+                    <button type="button" class="qp-mini-toggle active" id="drawer-btn-auto-space" title="Bật/tắt tự động gửi chữ lên PC mỗi khi bấm phím Cách">␣ Cách=Gửi: BẬT</button>
+                    <button class="drawer-close-btn" id="btn-close-cad-input" type="button">Đóng ✕</button>
+                </div>
+                <div class="drawer-inp-edit-bar" id="drawer-inp-edit-bar" hidden>
+                    <span class="tp-leb-title">🎨 Sửa phím Ô Nhập Lệnh · Chạm để đổi · Kéo đổi chỗ</span>
+                    <div class="tp-leb-actions">
+                        <button type="button" class="tp-leb-chip" id="btn-inp-leb-add">➕ Thêm phím</button>
+                        <button type="button" class="tp-leb-chip warn" id="btn-inp-leb-reset">↺ Mặc định</button>
+                        <button type="button" class="tp-leb-btn save" id="btn-inp-leb-save">✓ Lưu &amp; Thoát</button>
+                        <button type="button" class="tp-leb-btn" id="btn-inp-leb-cancel">✕ Hủy</button>
+                    </div>
+                </div>
+                <div class="drawer-stage" id="drawer-inp-stage">
+                    <p id="drawer-inp-lead" style="font-size:11px;color:var(--text-secondary);margin:0 0 6px 0">Gõ + <strong>dấu cách</strong> tự đẩy PC · Bấm <strong>⌫</strong> khi ô trống để xóa trên PC:</p>
+                    <div id="drawer-inp-box" data-inpkey="inp_box" style="position:relative;margin-bottom:8px">
+                        <textarea id="drawer-remote-text" rows="3" style="width:100%;padding:10px;font-size:16px;border-radius:10px;background:#0c121e;color:#fff;border:1px solid #334155;box-sizing:border-box;display:block;touch-action:auto;user-select:text;-webkit-user-select:text"></textarea>
+                        <div id="drawer-placeholder" style="position:absolute;top:11px;left:11px;right:11px;color:#64748b;font-size:14px;pointer-events:none;user-select:none">Ví dụ: L 150, kích thước, ghi chú...</div>
+                    </div>
+                    <div id="drawer-inp-toolbar" class="drawer-inp-toolbar">
+                        <button class="voice-mic-btn drawer-fx-btn btn-fx-voice" id="drawer-btn-voice" data-inpkey="inp_voice" type="button" title="Nhập lệnh CAD hoặc văn bản bằng giọng nói">
+                            <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                            <span>🎙️ Nói</span>
+                        </button>
+                        <button class="sub-bar-btn drawer-fx-btn btn-fx-send" id="drawer-btn-send" data-inpkey="inp_send" type="button">✨ Gửi ↵</button>
+                        <button class="sub-bar-btn drawer-fx-btn btn-fx-del" id="drawer-btn-pc-back" data-inpkey="inp_back" type="button">⌫ Xóa PC</button>
+                        <button class="sub-bar-btn drawer-fx-btn btn-fx-ghost" id="drawer-btn-clear" data-inpkey="inp_clear" type="button">Dọn ô</button>
+                        <button class="sub-bar-btn drawer-fx-btn btn-fx-ghost" id="drawer-btn-tab" data-inpkey="inp_tab" type="button">Tab</button>
+                        <button class="sub-bar-btn drawer-fx-btn btn-fx-ghost" id="drawer-btn-esc" data-inpkey="inp_esc" type="button">ESC</button>
+                    </div>
+                    <div id="drawer-hwkb-panel" class="hwkb-panel" hidden>
+                        <div class="hwkb-status-row">
+                            <span class="hwkb-status-hint">⌨️ Cầu nối phím vật lý · Gõ trực tiếp không cần chạm ô nhập</span>
+                            <span id="hwkb-last-key" class="hwkb-key-badge">--</span>
+                            <button type="button" id="btn-hwkb-to-touch" class="qp-mini-toggle">📝 Gõ cảm ứng</button>
+                        </div>
+                        <div class="hwkb-mod-row" id="hwkb-mod-row">
+                            <button type="button" class="hwkb-key mod" data-hwmod="lwin">⊞ Win</button>
+                            <button type="button" class="hwkb-key mod" data-hwmod="lctrl">Ctrl</button>
+                            <button type="button" class="hwkb-key mod" data-hwmod="lalt">Alt</button>
+                            <button type="button" class="hwkb-key mod" data-hwmod="lshift">Shift</button>
+                            <button type="button" class="hwkb-key combo" data-hwcombo="alt+tab">Alt+Tab</button>
+                        </div>
+                        <div class="hwkb-sys-row" id="hwkb-sys-row">
+                            <button type="button" class="hwkb-key sys" data-hwkey="esc">Esc</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="printscreen">PrtSc</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="delete">Del</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="insert">Ins</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="home">Home</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="end">End</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="pageup">PgUp</button>
+                            <button type="button" class="hwkb-key sys" data-hwkey="pagedown">PgDn</button>
+                        </div>
+                        <div class="hwkb-fn-grid" id="hwkb-fn-grid">
+                            <button type="button" class="hwkb-key fn" data-hwkey="f1">F1</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f2">F2</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f3">F3</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f4">F4</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f5">F5</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f6">F6</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f7">F7</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f8">F8</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f9">F9</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f10">F10</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f11">F11</button>
+                            <button type="button" class="hwkb-key fn" data-hwkey="f12">F12</button>
+                        </div>
+                    </div>
+                    <div id="drawer-inp-footer" style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;align-items:center">
+                        <span id="drawer-inp-close-hint">▼ Vuốt tiêu đề xuống để thu gọn</span>
+                        <button type="button" class="qp-mini-toggle active" id="drawer-voice-auto-cmd" data-inpkey="inp_ai" style="position:relative" title="Khi nói 'Bo cạnh', 'Đùn khối' sẽ chạy thẳng lệnh CAD">⚡ AI Lệnh CAD: BẬT</button>
+                        <span id="drawer-text-status" style="color:#22c55e"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide-down Drawer 2: Full-Width Calculator & Direct PC Numpad -->
+            <div class="tp-cad-drawer-down" id="tp-cad-numpad-drawer">
+                <button id="btn-close-cad-numpad" type="button" hidden style="display:none"></button>
+                <div class="drawer-stage" id="drawer-np-stage">
+                    <div class="calc-screen-box" id="drawer-calc-screen" data-npkey="np_screen" role="button" aria-label="Chạm để chuyển giữa Máy tính và Numpad trực tiếp" style="position:relative">
+                        <div id="drawer-mode-badge" style="font-size:11px;font-weight:800;color:#38bdf8;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center">
+                            <span>🧮 MÁY TÍNH CAD</span>
+                            <span style="opacity:0.85">Chạm đây ➔ Numpad ⇄</span>
+                        </div>
+                        <div class="calc-expr" id="drawer-calc-expr" style="font-size:20px;font-weight:700;min-height:24px">0</div>
+                        <div class="calc-eval" id="drawer-calc-eval" style="font-size:28px;font-weight:900;color:#38bdf8">= 0</div>
+                    </div>
+                    <div class="numpad-grid" id="drawer-numpad-grid">
+                        <!-- Row 1: CAD Quick Controls -->
+                        <button class="np-key fn" data-dkey="esc" data-npkey="np_esc" type="button" style="position:relative">ESC</button>
+                        <button class="np-key fn" data-dkey="tab" data-npkey="np_tab" type="button" style="position:relative">TAB</button>
+                        <button class="np-key fn" id="drawer-btn-calc-back" data-npkey="np_back" type="button" style="font-size:1.5rem;position:relative">⌫</button>
+                        <button class="np-key send" id="drawer-btn-calc-send" data-npkey="np_send" type="button" hidden style="line-height:1.1;position:relative">GỬI<br>KQ</button>
+
+                        <!-- Row 2: PC Numpad Top Row (C, ÷, ×, −) -->
+                        <button class="np-key fn" id="drawer-btn-calc-clear" data-npkey="np_clear" type="button" style="position:relative">C</button>
+                        <button class="np-key op" data-dcalc="/" data-npkey="np_div" type="button" style="position:relative">÷</button>
+                        <button class="np-key op" data-dcalc="*" data-npkey="np_mul" type="button" style="position:relative">×</button>
+                        <button class="np-key op" data-dcalc="-" data-npkey="np_sub" type="button" style="position:relative">−</button>
+
+                        <!-- Row 3 & 4: 7 8 9, 4 5 6 + Tall (+) Key -->
+                        <button class="np-key" data-dcalc="7" data-npkey="np_7" type="button" style="position:relative">7</button>
+                        <button class="np-key" data-dcalc="8" data-npkey="np_8" type="button" style="position:relative">8</button>
+                        <button class="np-key" data-dcalc="9" data-npkey="np_9" type="button" style="position:relative">9</button>
+                        <button class="np-key op" data-dcalc="+" data-npkey="np_add" type="button" style="grid-row:span 2;font-size:clamp(2rem, 7vw, 2.6rem);position:relative">+</button>
+
+                        <button class="np-key" data-dcalc="4" data-npkey="np_4" type="button" style="position:relative">4</button>
+                        <button class="np-key" data-dcalc="5" data-npkey="np_5" type="button" style="position:relative">5</button>
+                        <button class="np-key" data-dcalc="6" data-npkey="np_6" type="button" style="position:relative">6</button>
+
+                        <!-- Row 5 & 6: 1 2 3, Wide 0, . + Tall ENTER Key -->
+                        <button class="np-key" data-dcalc="1" data-npkey="np_1" type="button" style="position:relative">1</button>
+                        <button class="np-key" data-dcalc="2" data-npkey="np_2" type="button" style="position:relative">2</button>
+                        <button class="np-key" data-dcalc="3" data-npkey="np_3" type="button" style="position:relative">3</button>
+                        <button class="np-key enter-key" id="drawer-btn-calc-enter" data-npkey="np_enter" type="button" style="grid-row:span 2;flex-direction:column;gap:3px;position:relative;touch-action:none">
+                            <span>ENTER ↵</span>
+                            <span class="np-enter-sub" id="lbl-drawer-calc-enter-sub">↓ Gửi KQ</span>
+                        </button>
+
+                        <button class="np-key" data-dcalc="0" data-npkey="np_0" type="button" style="grid-column:span 2;position:relative">0</button>
+                        <button class="np-key" data-dcalc="." data-npkey="np_dot" type="button" style="position:relative">.</button>
+                    </div>
+                </div>
+                <div id="drawer-np-footer-hint" style="text-align:center;font-size:11px;color:#94a3b8;margin-top:6px;flex-shrink:0">Vuốt sang phải ➔ để ẩn bàn phím</div>
+            </div>
+        </section>
+
+        <!-- TAB 3: SMART CAD NUMPAD -->
+        <section class="tab-pane" id="tab-numpad" style="overflow-y:auto;touch-action:pan-y"><details id="text-entry-panel" open><summary style="padding:8px;cursor:pointer">Nhập văn bản / lệnh</summary>
+            <label for="remote-text">Nhập văn bản gửi sang máy tính</label>
+            <p style="font-size:12px;color:var(--text-secondary)">Chọn ô cần nhập trên máy tính, rồi soạn và gửi tại đây.</p>
+            <textarea id="remote-text" maxlength="8000" rows="5" placeholder="Văn bản tiếng Việt, số hoặc lệnh…" style="width:100%;min-height:100px;max-height:40dvh;padding:12px;font-size:16px;border-radius:12px;background:#141824;color:white;border:1px solid #485572;touch-action:auto;user-select:text;-webkit-user-select:text"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="sub-bar-btn" id="send-remote-text" type="button">Gửi văn bản</button>
+                <button class="voice-mic-btn" id="btn-voice-remote-text" type="button" title="Đọc văn bản / lệnh bằng giọng nói">🎙️ Nói</button>
+                <button class="sub-bar-btn" type="button" data-key="enter">Enter</button>
+                <button class="sub-bar-btn" type="button" data-key="tab">Tab</button>
+                <button class="sub-bar-btn" type="button" data-key="backspace">⌫ Xóa trên PC</button>
+                <button class="sub-bar-btn" id="clear-remote-text" type="button">Xóa ô soạn</button>
+            </div>
+            <p id="text-send-status" role="status" aria-live="polite" style="font-size:12px"></p>
+        </details>
+            <div class="calc-screen-box">
+                <div class="calc-expr" id="calc-expr">120 / 2 + 10</div>
+                <div class="calc-eval" id="calc-eval">= 70</div>
+            </div>
+
+            <div class="numpad-grid">
+                <button class="np-key fn" data-key="esc">ESC</button>
+                <button class="np-key fn" data-key="tab">TAB</button>
+                <button class="np-key op" data-calc="/">÷</button>
+                <button class="np-key op" data-calc="*">×</button>
+
+                <button class="np-key" data-calc="7">7</button>
+                <button class="np-key" data-calc="8">8</button>
+                <button class="np-key" data-calc="9">9</button>
+                <button class="np-key op" data-calc="-">−</button>
+
+                <button class="np-key" data-calc="4">4</button>
+                <button class="np-key" data-calc="5">5</button>
+                <button class="np-key" data-calc="6">6</button>
+                <button class="np-key op" data-calc="+">+</button>
+
+                <button class="np-key" data-calc="1">1</button>
+                <button class="np-key" data-calc="2">2</button>
+                <button class="np-key" data-calc="3">3</button>
+                <button class="np-key fn" data-calc="back">⌫</button>
+
+                <button class="np-key" data-calc="0">0</button>
+                <button class="np-key" data-calc=".">.</button>
+                <button class="np-key fn" data-calc="clear">C</button>
+                <button class="np-key fn" data-calc="+/-">±</button>
+
+                <button class="np-key send" id="btn-send-calc-val">
+                    GỬI VÀO CAD (ENTER)
+                </button>
+                <button class="np-key fn" data-key="enter" style="grid-column: span 2">
+                    GÕ ENTER
+                </button>
+            </div>
+        </section>
+
+        <!-- TAB 4: LIVE PC MINI-TOOLBAR / PANEL MIRROR -->
+        <section class="tab-pane" id="tab-mirror">
+            <div class="mirror-wrap" id="mirror-wrap">
+                <div class="mirror-topbar">
+                    <div class="mirror-status-box">
+                        <span class="mirror-live-dot" id="mirror-live-dot" aria-hidden="true"></span>
+                        <div class="mirror-pill" id="mirror-status-pill">Đang chờ khung hình...</div>
+                        <span class="mirror-combo-badge" id="mirror-combo-badge" style="display:none">🔗 Ghép đôi</span>
+                    </div>
+                    <div class="mirror-role-seg" id="mirror-role-seg" role="group" aria-label="Vai trò thiết bị Menu PC">
+                        <button type="button" class="mirror-role-btn active" id="btn-mirror-role-solo" data-mirror-role="solo" title="Vừa xem màn vừa chạm/điều khiển">📱 2-in-1</button>
+                        <button type="button" class="mirror-role-btn" id="btn-mirror-role-display" data-mirror-role="display" title="Dùng máy này (Tablet) chỉ để phản chiếu màn hình PC sắc nét">🖥️ Màn chiếu</button>
+                        <button type="button" class="mirror-role-btn" id="btn-mirror-role-controller" data-mirror-role="controller" title="Dùng điện thoại làm Chuột &amp; Bàn phím điều khiển (không tốn băng thông video)">🖱️⌨️ Chuột+Phím</button>
+                    </div>
+                    <div class="mirror-top-actions">
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-mode" title="Đổi nguồn vùng phản chiếu">Tự động</button>
+                        <button type="button" class="mirror-chip-btn accent" id="btn-mirror-pick-win" title="Chọn màn hình hoặc cửa sổ PC">🪟 Cửa sổ</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-quality" title="Đổi chế độ tốc độ &amp; độ nét: ⚡ 60FPS / 🎬 H.264 / ✨ HD / 💎 PNG">⚡ 60FPS</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-pad-toggle" title="Bật/tắt bàn di chuột nổi ngay dưới khung hình">🖱️ Pad</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-kb-toggle" title="Bật/tắt bàn phím &amp; phím tắt ngay tại đây">⌨️ Phím</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-top" title="Kéo chọn 1 vùng con của cửa sổ đang ghim">✂️</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-anchor" title="Bắt vùng quanh vị trí chuột đang đặt trên PC">🧲</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-zoom" title="Phóng to khung hình">1×</button>
+                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-immersive" title="Mở rộng tối đa vùng nhìn">⛶</button>
+                    </div>
+                </div>
+
+                <div class="mirror-combo-hint" id="mirror-combo-hint" style="display:none">
+                    <span id="mirror-combo-hint-txt">🔗 Phát hiện thiết bị ghép đôi</span>
+                    <div style="display:flex;gap:6px;align-items:center">
+                        <button type="button" class="mirror-chip-btn accent" id="btn-mirror-combo-accept">Chuyển ngay</button>
+                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-combo-dismiss" title="Ẩn gợi ý">✕</button>
+                    </div>
+                </div>
+
+                <div class="mirror-crop-banner" id="mirror-crop-banner" style="display:none">
+                    <span>✂️ Kéo tay trên ảnh để chọn vùng muốn cắt</span>
+                    <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-cancel">Hủy</button>
+                </div>
+
+                <div class="mirror-scroll" id="mirror-scroll">
+                    <button type="button" class="mirror-float-exit" id="btn-mirror-exit-immersive" title="Hiện lại thanh công cụ">↙ Thoát gọn</button>
+                    <div class="mirror-display-hud" id="mirror-display-hud">
+                        <span class="mdh-dot"></span>
+                        <span id="mirror-display-hud-txt">🖥️ Chế độ Màn chiếu · Sẵn sàng ghép Chuột ĐT</span>
+                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-win" title="Đổi màn / cửa sổ">🪟</button>
+                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-qual" title="Đổi tốc độ / H.264">⚡</button>
+                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-exit" title="Thoát chế độ Màn chiếu">↩</button>
+                    </div>
+                    <div id="mirror-stage">
+                        <img id="mirror-img" alt="Mini-Toolbar trên PC" style="display:none" draggable="false">
+                        <canvas id="mirror-canvas" style="display:none"></canvas>
+                        <video id="mirror-video" autoplay muted playsinline style="display:none"></video>
+                        <div id="mirror-crop-box" class="mirror-crop-box" style="display:none"></div>
+                        <div id="mirror-pc-cursor" class="mirror-pc-cursor" style="display:none" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="22" height="22">
+                                <path d="M4 2.5L4 19.5L8.6 15.1L12.1 21.8L14.5 20.6L11 13.9L17.2 13.9Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.7" stroke-linejoin="round"></path>
+                            </svg>
+                        </div>
+                        <div id="mirror-vcursor" class="mirror-vcursor" style="display:none" aria-hidden="true">
+                            <span class="mvc-ring"></span>
+                            <span class="mvc-dot"></span>
+                        </div>
+                    </div>
+                    <div class="mirror-edge-scroll" id="mirror-edge-scroll" role="button" tabindex="0" aria-label="Vuốt để cuộn màn hình PC" title="Vuốt lên hoặc xuống để cuộn trang trên PC">
+                        <span aria-hidden="true">⌃</span><i aria-hidden="true"></i><span aria-hidden="true">⌄</span>
+                    </div>
+                    <div id="mirror-empty">
+                        <div class="mirror-empty-card">
+                            <div class="mirror-empty-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="3" width="20" height="14" rx="2.5"></rect>
+                                    <path d="M8 21h8M12 17v4"></path>
+                                    <circle cx="12" cy="10" r="2.2"></circle>
+                                </svg>
+                            </div>
+                            <div class="mirror-empty-title">Phản chiếu &amp; Điều khiển PC</div>
+                            <div class="mirror-empty-sub">Xem màn hình tốc độ cao 60 FPS / H.264 hoặc ghép đôi: Tablet làm màn chiếu · Điện thoại làm Chuột &amp; Phím.</div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
+                                <button type="button" class="mirror-empty-cta" id="btn-mirror-empty-win">🪟 Chọn Màn / Cửa sổ</button>
+                                <button type="button" class="mirror-empty-cta secondary" id="btn-mirror-empty-anchor">🧲 Quét quanh chuột</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mirror-cam-hud collapsed" id="mirror-cam-hud">
+                        <div class="mirror-cam-hud-tray" id="mirror-cam-hud-tray">
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-win" title="Chọn / Ghim cửa sổ PC">⊞</button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-zout" title="Thu nhỏ">−</button>
+                            <button type="button" class="mirror-hud-btn zoom-lbl" id="btn-mirror-hud-zoom" title="Đặt lại / Phóng nhanh 1× ↔ 2×">1×</button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-zin" title="Phóng to">+</button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-lock" title="Khóa khung hình để chạm nhanh không bị trượt">📌</button>
+                        </div>
+                        <button type="button" class="mirror-hud-btn mirror-hud-toggle" id="btn-mirror-hud-toggle" title="Mở / Thu gọn thanh Zoom & Cửa sổ" aria-expanded="false">1×</button>
+                    </div>
+                </div>
+
+                <!-- DEDICATED CONTROLLER DECK (PHONE CONTROLLER MODE IN DUAL-DEVICE COMBO) -->
+                <div class="mirror-controller-deck" id="mirror-controller-deck" style="display:none">
+                    <div class="mirror-ctrl-banner">
+                        <div class="mirror-ctrl-partner">
+                            <span class="mc-pulse"></span>
+                            <span id="mirror-ctrl-partner-txt">🖱️⌨️ Đang điều khiển PC (0% băng thông Video)</span>
+                        </div>
+                        <div class="mirror-ctrl-tools">
+                            <label class="mirror-sens-lbl" title="Độ nhạy chuột">
+                                <span>Nhạy</span>
+                                <input type="range" id="mirror-ctrl-sens" min="0.6" max="3.0" step="0.1" value="1.5">
+                            </label>
+                            <button type="button" class="mirror-chip-btn" id="btn-mirror-ctrl-pick-win" title="Đổi màn hình / cửa sổ đang chiếu trên Tablet">🪟 Màn chiếu</button>
+                        </div>
+                    </div>
+                    <div class="mirror-ctrl-pad-wrap">
+                        <div class="mirror-ctrl-pad" id="mirror-ctrl-pad">
+                            <div class="mirror-ctrl-pad-hint">
+                                <div class="mcp-title">🖱️ Bàn di Chuột Tốc độ Cao</div>
+                                <div class="mcp-sub">1 ngón: Di chuột / Chạm = Click · Chạm đúp giữ = Kéo<br>2 ngón: Cuộn trang / Chạm 2 ngón = Chuột phải</div>
+                            </div>
+                        </div>
+                        <div class="mirror-ctrl-scroll" id="mirror-ctrl-scroll" title="Vuốt dọc để cuộn">
+                            <span>▲</span>
+                            <span>Cuộn</span>
+                            <span>▼</span>
+                        </div>
+                    </div>
+                    <div class="mirror-ctrl-mbtns">
+                        <button type="button" class="mirror-mbtn" id="btn-mc-lmb">Chuột Trái</button>
+                        <button type="button" class="mirror-mbtn mid" id="btn-mc-mmb">Giữa</button>
+                        <button type="button" class="mirror-mbtn" id="btn-mc-rmb">Chuột Phải</button>
+                    </div>
+                </div>
+
+                <!-- COMPACT MINI-TRACKPAD DRAWER (FOR 2-IN-1 SINGLE DEVICE MODE) -->
+                <div class="mirror-mini-pad-dock" id="mirror-mini-pad-dock" style="display:none">
+                    <div class="mirror-mini-pad-surface" id="mirror-mini-pad">
+                        <span>🖱️ Vuốt di chuột trên màn PC · Chạm = Click · 2 ngón = Cuộn/Phải</span>
+                    </div>
+                    <div class="mirror-mini-pad-btns">
+                        <button type="button" class="mirror-mbtn" id="btn-mmini-lmb">Trái</button>
+                        <button type="button" class="mirror-mbtn mid" id="btn-mmini-mmb">Giữa</button>
+                        <button type="button" class="mirror-mbtn" id="btn-mmini-rmb">Phải</button>
+                    </div>
+                </div>
+
+                <!-- INTEGRATED KEYBOARD & SHORTCUT DOCK (IN-TAB TYPING + MODIFIERS + HOTKEYS) -->
+                <div class="mirror-kb-dock" id="mirror-kb-dock" style="display:none">
+                    <div class="mkb-input-row">
+                        <input type="text" class="mkb-input" id="mirror-kb-input" placeholder="Gõ chữ gửi sang PC (Tiếng Việt / Lệnh CAD)..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                        <button type="button" class="mkb-act accent" id="btn-mkb-send" title="Gửi chữ sang PC">↵</button>
+                        <button type="button" class="mkb-act" id="btn-mkb-bksp" title="Xóa lùi (Backspace)">⌫</button>
+                        <button type="button" class="mkb-act" id="btn-mkb-voice" title="Nhập bằng giọng nói">🎤</button>
+                        <button type="button" class="mkb-act" id="btn-mkb-hw" title="Mở bàn phím CAD/PC đầy đủ">⌨️</button>
+                    </div>
+                    <div class="mkb-keys-row">
+                        <button type="button" class="mkb-key mkb-mod" data-mkb-mod="ctrl">Ctrl</button>
+                        <button type="button" class="mkb-key mkb-mod" data-mkb-mod="shift">Shift</button>
+                        <button type="button" class="mkb-key mkb-mod" data-mkb-mod="alt">Alt</button>
+                        <button type="button" class="mkb-key mkb-mod" data-mkb-mod="win">Win</button>
+                        <span class="mkb-sep" aria-hidden="true"></span>
+                        <button type="button" class="mkb-key" data-mkb-key="esc">Esc</button>
+                        <button type="button" class="mkb-key" data-mkb-key="tab">Tab</button>
+                        <button type="button" class="mkb-key" data-mkb-key="space">Space</button>
+                        <button type="button" class="mkb-key" data-mkb-key="enter">Enter</button>
+                        <button type="button" class="mkb-key" data-mkb-key="delete">Del</button>
+                        <button type="button" class="mkb-key" data-mkb-key="left">←</button>
+                        <button type="button" class="mkb-key" data-mkb-key="up">↑</button>
+                        <button type="button" class="mkb-key" data-mkb-key="down">↓</button>
+                        <button type="button" class="mkb-key" data-mkb-key="right">→</button>
+                        <span class="mkb-sep" aria-hidden="true"></span>
+                        <button type="button" class="mkb-key combo" data-mkb-key="ctrl+c">Ctrl+C</button>
+                        <button type="button" class="mkb-key combo" data-mkb-key="ctrl+v">Ctrl+V</button>
+                        <button type="button" class="mkb-key combo" data-mkb-key="ctrl+z">Ctrl+Z</button>
+                        <button type="button" class="mkb-key combo" data-mkb-key="ctrl+a">Ctrl+A</button>
+                        <button type="button" class="mkb-key combo" data-mkb-key="ctrl+s">Ctrl+S</button>
+                        <button type="button" class="mkb-key combo" data-mkb-key="alt+tab">Alt+Tab</button>
+                        <button type="button" class="mkb-key combo" data-mkb-key="win+d">Win+D</button>
+                    </div>
+                </div>
+
+                <!-- WINDOW PICKER & CROP MODAL -->
+                <div class="mirror-win-backdrop" id="mirror-win-modal" style="display:none">
+                    <div class="mirror-win-sheet">
+                        <div class="mirror-win-hdr">
+                            <div>
+                                <div class="mirror-win-title">🪟 Chọn Màn hình / Cửa sổ PC</div>
+                                <div class="mirror-win-sub">Chạm Màn hình để xem kiểu RustDesk hoặc Ghim 1 cửa sổ chạy nền xuyên lớp</div>
+                            </div>
+                            <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-win-close">✕</button>
+                        </div>
+                        <div class="mirror-win-tools">
+                            <button type="button" class="mirror-chip-btn accent" id="btn-mirror-win-refresh">🔄 Làm mới DS</button>
+                            <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-mode">✂️ Cắt 1 vùng cửa sổ</button>
+                            <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-reset">↺ Xem toàn cửa sổ</button>
+                        </div>
+                        <div class="mirror-mon-list" id="mirror-mon-list"></div>
+                        <div class="mirror-win-list" id="mirror-win-list">
+                            <div class="mirror-win-loading">Đang tải danh sách cửa sổ từ PC...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mirror-bottom-bar" id="mirror-bottom-bar">
+                    <div class="mirror-seg" role="group" aria-label="Kiểu điều khiển Menu PC">
+                        <button type="button" class="mirror-mini-btn active" id="btn-m-mode-mouse" title="Kiểu Chuột RustDesk: Vuốt di chuột · Chạm = Click · Chạm đúp giữ = Kéo · 2 ngón = Cuộn/Phải">🖱️ Chuột</button>
+                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-touch" title="Kiểu Chạm thẳng: Chạm đâu bấm đó như màn hình cảm ứng">👆 Chạm</button>
+                    </div>
+                    <div class="mirror-mbtn-bar" role="group" aria-label="Nút chuột trái giữa phải">
+                        <button type="button" class="mirror-mbtn-sm" id="btn-m-lmb" title="Chuột Trái (giữ để kéo)">L</button>
+                        <button type="button" class="mirror-mbtn-sm mid" id="btn-m-mmb" title="Chuột Giữa (giữ để Orbit/Pan CAD)">M</button>
+                        <button type="button" class="mirror-mbtn-sm" id="btn-m-rmb" title="Chuột Phải">R</button>
+                    </div>
+                    <div class="mirror-group" role="group" aria-label="Bàn phím và phím nhanh">
+                        <button type="button" class="mirror-mini-btn compact" id="btn-m-kb-quick" title="Mở / Ẩn bàn phím">⌨️</button>
+                        <button type="button" class="mirror-mini-btn tone-ok" id="btn-m-enter" title="Gửi phím Enter">✓</button>
+                        <button type="button" class="mirror-mini-btn tone-danger" id="btn-m-esc" title="Gửi phím Esc">✕</button>
+                        <button type="button" class="mirror-mini-btn compact" id="btn-m-undo" title="Hoàn tác (Ctrl+Z)">↩</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: CYBER GAMEPAD CONTROLLER (FPS · RACING · ARCADE) -->
+        <section class="tab-pane" id="tab-gamepad">
+            <div class="gp-shell" id="gp-shell" data-gp-mode="fps">
+                <div class="gp-nitro-vignette" id="gp-nitro-vignette" aria-hidden="true"></div>
+                <!-- Shoulder Triggers + Center Mode Bar -->
+                <div class="gp-top-row">
+                    <div class="gp-top-left">
+                        <div class="gp-shoulders gp-shoulders-left">
+                            <button type="button" class="gp-trig" id="gp-btn-l2" data-gp="l2"><strong>L2</strong><span id="gp-lbl-l2">Ngắm</span></button>
+                            <button type="button" class="gp-trig" id="gp-btn-l1" data-gp="l1"><strong>L1</strong><span id="gp-lbl-l1">Chạy</span></button>
+                        </div>
+                        <select id="gp-preset-sel" class="gp-preset-sel" aria-label="Chế độ tay cầm">
+                            <option value="fps">🔫 FPS / Hành động</option>
+                            <option value="racing">🏎️ Đua xe (Lái Gyro)</option>
+                            <option value="arcade">🕹️ Arcade / Mũi tên</option>
+                        </select>
+                        <div class="gp-preset-icons" id="gp-preset-icons" role="group" aria-label="Chọn nhanh chế độ tay cầm">
+                            <button type="button" class="gp-preset-icon-btn active" data-gp-preset="fps" title="FPS / Hành động" aria-label="FPS">🔫</button>
+                            <button type="button" class="gp-preset-icon-btn" data-gp-preset="racing" title="Đua xe (Lái Gyro)" aria-label="Đua xe">🏎️</button>
+                            <button type="button" class="gp-preset-icon-btn" data-gp-preset="arcade" title="Arcade / Mũi tên" aria-label="Arcade">🕹️</button>
+                        </div>
+                    </div>
+                    <span class="gp-land-center-gap" aria-hidden="true"></span>
+                    <div class="gp-top-right">
+                        <div class="gp-center-bar">
+                            <button type="button" class="gp-mini-pill active" id="gp-btn-xbox" title="Chuyển chế độ Tay cầm Xbox 360 thật (ViGEmBus) / Bàn phím" aria-pressed="true">🎮 XBOX</button>
+                            <button type="button" class="gp-mini-pill active" id="gp-btn-sound" title="Bật/tắt âm thanh động cơ, Nitro và bấm phím" aria-pressed="true">🔊</button>
+                            <button type="button" class="gp-mini-pill" id="gp-btn-gyro" title="Bật/tắt nghiêng máy để ngắm hoặc lái xe">🎯 <span class="gp-gyro-word">Gyro: </span>TẮT</button>
+                            <button type="button" class="gp-mini-pill gp-race-only-pill" id="gp-btn-steer-center" title="Đặt tâm thẳng vô-lăng theo góc cầm hiện tại">⚖️ Tâm</button>
+                            <button type="button" class="gp-mini-pill" id="gp-btn-tab" data-gp="tab">TAB</button>
+                            <button type="button" class="gp-mini-pill" id="gp-btn-esc" data-gp="esc">ESC</button>
+                        </div>
+                        <div class="gp-shoulders gp-shoulders-right">
+                            <button type="button" class="gp-trig" id="gp-btn-r1" data-gp="r1"><strong>R1</strong><span id="gp-lbl-r1">Đổi</span></button>
+                            <button type="button" class="gp-trig accent" id="gp-btn-r2" data-gp="r2"><strong>R2</strong><span id="gp-lbl-r2">Bắn</span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Dual-Hand Controller Deck -->
+                <div class="gp-main-deck" id="gp-main-deck">
+                    <!-- Left: Multi-Touch Virtual Analog Stick -->
+                    <div class="gp-left-zone" id="gp-box-stick">
+                        <div class="gp-stick-base" id="gp-stick-base">
+                            <span class="gp-dir-tag n" id="gp-dir-n">W</span>
+                            <span class="gp-dir-tag s" id="gp-dir-s">S</span>
+                            <span class="gp-dir-tag w" id="gp-dir-w">A</span>
+                            <span class="gp-dir-tag e" id="gp-dir-e">D</span>
+                            <div class="gp-stick-knob" id="gp-stick-knob"></div>
+                        </div>
+                        <div class="gp-zone-hint" id="gp-stick-hint">Cần di chuyển (WASD)</div>
+                    </div>
+
+                    <!-- Center: Camera Look Touchpad (FPS/3D) -->
+                    <div class="gp-look-pad" id="gp-look-pad">
+                        <span class="gp-look-hint" id="gp-look-hint">👁️ Vuốt xoay góc nhìn</span>
+                    </div>
+
+                    <!-- Right: ABXY Action Diamond -->
+                    <div class="gp-right-zone" id="gp-box-abxy">
+                        <div class="gp-abxy-diamond">
+                            <button type="button" class="gp-face gp-y" id="gp-btn-y" data-gp="y"><strong>Y</strong><span id="gp-lbl-y">E</span></button>
+                            <button type="button" class="gp-face gp-x" id="gp-btn-x" data-gp="x"><strong>X</strong><span id="gp-lbl-x">Nạp</span></button>
+                            <button type="button" class="gp-face gp-b" id="gp-btn-b" data-gp="b"><strong>B</strong><span id="gp-lbl-b">Ngồi</span></button>
+                            <button type="button" class="gp-face gp-a" id="gp-btn-a" data-gp="a"><strong>A</strong><span id="gp-lbl-a">Nhảy</span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dedicated Sports-Car Racing Cockpit Deck (Active when mode = racing) -->
+                <div class="gp-race-deck" id="gp-race-deck">
+                    <!-- Left: Brake Pedal + Left/Right Steer Backup -->
+                    <div class="gp-race-col">
+                        <div class="gp-race-steer-pair" id="gp-box-steer">
+                            <button type="button" class="gp-race-steer-btn" data-gp-race="left" data-gp-key="a">◀<span class="gp-race-lbl">TRÁI</span></button>
+                            <button type="button" class="gp-race-steer-btn" data-gp-race="right" data-gp-key="d">▶<span class="gp-race-lbl">PHẢI</span></button>
+                        </div>
+                        <button type="button" class="gp-pedal gp-pedal-brake" id="gp-box-brake" data-gp-race="brake" data-gp-key="s">
+                            <div class="gp-pedal-fill" aria-hidden="true"></div>
+                            <span class="gp-pedal-pct" aria-hidden="true"></span>
+                            <span class="gp-pedal-icon">🛑</span>
+                            <strong class="gp-race-lbl">PHANH / LÙI</strong>
+                            <small class="gp-race-key-tag">S</small>
+                        </button>
+                    </div>
+
+                    <!-- Center: Live Rotating F1/GT Steering Wheel + Quick Racing Controls -->
+                    <div class="gp-race-center">
+                        <div class="gp-wheel-wrap" id="gp-wheel-wrap">
+                            <svg class="gp-wheel-svg" id="gp-wheel-svg" viewBox="0 0 140 140" width="136" height="136">
+                                <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="14"/>
+                                <circle cx="70" cy="70" r="60" fill="none" stroke="#38bdf8" stroke-width="4"/>
+                                <!-- Top center red marker -->
+                                <rect x="65" y="4" width="10" height="12" rx="3" fill="#f43f5e"/>
+                                <!-- Spokes -->
+                                <path d="M16 70 H52 M88 70 H124 M70 88 V124" stroke="#64748b" stroke-width="10" stroke-linecap="round"/>
+                                <circle cx="70" cy="70" r="22" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+                                <text x="70" y="74" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="800" font-family="Segoe UI, sans-serif">GT</text>
+                            </svg>
+                            <div class="gp-navcar-stage" id="gp-navcar-stage" aria-hidden="true">
+                                <div class="gp-nav-camera" id="gp-nav-camera">
+                                    <div class="gp-nav-horizon"></div>
+                                    <div class="gp-nav-speedlines"></div>
+                                    <div class="gp-nav-road-wrap">
+                                        <div class="gp-nav-road" id="gp-nav-road">
+                                            <div class="gp-nav-route-glow"></div>
+                                            <div class="gp-nav-sidebars" id="gp-nav-sidebars"></div>
+                                            <div class="gp-nav-dashes" id="gp-nav-dashes"></div>
+                                        </div>
+                                    </div>
+                                    <div class="gp-nav-car-rig" id="gp-nav-car-rig">
+                                        <svg class="gp-nav-car-svg" viewBox="0 0 140 164" aria-hidden="true">
+                                            <defs>
+                                                <linearGradient id="navSuperBody" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stop-color="#f8fafc"/>
+                                                    <stop offset="32%" stop-color="#bae6fd"/>
+                                                    <stop offset="72%" stop-color="#0ea5e9"/>
+                                                    <stop offset="100%" stop-color="#0f172a"/>
+                                                </linearGradient>
+                                                <linearGradient id="navCanopy" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stop-color="#1e293b"/>
+                                                    <stop offset="100%" stop-color="#020617"/>
+                                                </linearGradient>
+                                                <linearGradient id="navHeadBeam" x1="0" y1="1" x2="0" y2="0">
+                                                    <stop offset="0%" stop-color="rgba(186,230,253,0.68)"/>
+                                                    <stop offset="100%" stop-color="rgba(56,189,248,0)"/>
+                                                </linearGradient>
+                                            </defs>
+                                            <!-- Laser Headlight Projection -->
+                                            <polygon class="nav-headlight" points="38,44 6,2 56,2 50,44" fill="url(#navHeadBeam)"/>
+                                            <polygon class="nav-headlight" points="102,44 84,2 134,2 90,44" fill="url(#navHeadBeam)"/>
+                                            <!-- Asphalt Shadow & Red Brake Light Pool -->
+                                            <ellipse class="nav-brake-pool" cx="70" cy="136" rx="54" ry="15" fill="rgba(239,68,68,0.82)"/>
+                                            <ellipse cx="70" cy="112" rx="42" ry="20" fill="rgba(0,0,0,0.72)"/>
+                                            <!-- Dual Plasma Nitro Afterburner Flames -->
+                                            <polygon class="nav-flame" points="41,132 51,132 46,162" fill="#38bdf8"/>
+                                            <polygon class="nav-flame nav-flame-core" points="43,132 49,132 46,152" fill="#e0f2fe"/>
+                                            <polygon class="nav-flame" points="89,132 99,132 94,162" fill="#a855f7"/>
+                                            <polygon class="nav-flame nav-flame-core" points="91,132 97,132 94,152" fill="#e0f2fe"/>
+                                            <!-- Side Mirrors -->
+                                            <path d="M26 64 L16 61 L19 69 L27 70 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1"/>
+                                            <path d="M114 64 L124 61 L121 69 L113 70 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1"/>
+                                            <!-- Widebody GT Supercar Chassis -->
+                                            <path d="M35 44 C41 24 99 24 105 44 L115 86 C118 112 110 128 96 130 H44 C30 128 22 112 25 86 Z" fill="url(#navSuperBody)" stroke="#f8fafc" stroke-width="2"/>
+                                            <!-- Hood Aero Vents & Sculpted Ridge -->
+                                            <path d="M52 38 L56 50 M88 38 L84 50" stroke="#0369a1" stroke-width="2.2" stroke-linecap="round"/>
+                                            <path d="M70 32 V52" stroke="rgba(255,255,255,0.65)" stroke-width="1.6" stroke-linecap="round"/>
+                                            <!-- Panoramic Cockpit Canopy -->
+                                            <path d="M43 54 C49 41 91 41 97 54 L100 84 C93 90 47 90 40 84 Z" fill="url(#navCanopy)" stroke="#7dd3fc" stroke-width="1.4"/>
+                                            <path d="M50 56 C55 48 85 48 90 56" fill="none" stroke="rgba(224,242,254,0.35)" stroke-width="1.5" stroke-linecap="round"/>
+                                            <!-- Engine Bay Louvers -->
+                                            <path d="M46 93 H94 L90 109 H50 Z" fill="#090d16" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+                                            <path d="M52 98 H88 M53 103 H87" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
+                                            <!-- Carbon GT Rear Wing Spoiler -->
+                                            <path d="M22 111 L32 106 H108 L118 111 L113 119 H27 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.3"/>
+                                            <!-- Wraparound Cyber LED Tail-Lights -->
+                                            <rect x="29" y="119" width="22" height="6" rx="3" class="nav-taillight" fill="#b91c1c"/>
+                                            <rect x="89" y="119" width="22" height="6" rx="3" class="nav-taillight" fill="#b91c1c"/>
+                                            <rect x="51" y="121" width="38" height="3" rx="1.5" class="nav-taillight-bar" fill="#dc2626"/>
+                                            <!-- Dual Diffuser Exhaust Tips -->
+                                            <rect x="41" y="128" width="10" height="5" rx="2" fill="#334155" stroke="#94a3b8" stroke-width="0.8"/>
+                                            <rect x="89" y="128" width="10" height="5" rx="2" fill="#334155" stroke="#94a3b8" stroke-width="0.8"/>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="gp-steer-meter" id="gp-box-meter">
+                            <div class="gp-steer-center"></div>
+                            <div class="gp-steer-fill" id="gp-steer-fill"></div>
+                        </div>
+                        <div class="gp-race-mid-btns" id="gp-box-mid">
+                            <button type="button" class="gp-race-chip" data-gp-race="cam" data-gp-key="c">📷 <span class="gp-race-lbl">Cam</span></button>
+                            <button type="button" class="gp-race-chip" data-gp-race="reset" data-gp-key="r">↻ <span class="gp-race-lbl">Reset</span></button>
+                            <button type="button" class="gp-race-chip drift" data-gp-race="drift" data-gp-key="space">🅿️ <span class="gp-race-lbl">Drift</span></button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Nitro Boost + Tall Accelerator Gas Pedal -->
+                    <div class="gp-race-col">
+                        <button type="button" class="gp-pedal gp-pedal-nitro" id="gp-box-nitro" data-gp-race="nitro" data-gp-key="shift">
+                            <strong class="gp-race-lbl">⚡ NITRO</strong>
+                            <small class="gp-race-key-tag">Shift</small>
+                        </button>
+                        <button type="button" class="gp-pedal gp-pedal-gas" id="gp-box-gas" data-gp-race="gas" data-gp-key="w">
+                            <div class="gp-pedal-fill" aria-hidden="true"></div>
+                            <span class="gp-pedal-pct" aria-hidden="true"></span>
+                            <span class="gp-pedal-icon">🚀</span>
+                            <strong class="gp-race-lbl">GA TĂNG TỐC</strong>
+                            <small class="gp-race-key-tag">W</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 6: DRAWING & HANDWRITING TABLET (BẢNG VẼ & VIẾT CHỮ) -->
+        <section class="tab-pane" id="tab-drawpad">
+            <div class="dp-shell" id="dp-shell" data-dp-paper="lined" data-dp-mode="local">
+                <div class="dp-topbar">
+                    <select id="dp-mode-sel" class="dp-sel" aria-label="Chế độ bảng vẽ">
+                        <option value="local">📝 Viết &amp; Gửi PC</option>
+                        <option value="pc_rel">🖱️ Vẽ PC (Bút)</option>
+                        <option value="pc_abs">🖥️ Wacom PC</option>
+                    </select>
+                    <select id="dp-paper-sel" class="dp-sel" aria-label="Nền giấy viết">
+                        <option value="lined">📓 Kẻ ngang</option>
+                        <option value="white">📄 Trắng</option>
+                        <option value="dark">🌙 Tối</option>
+                        <option value="grid">📐 Ô vuông</option>
+                        <option value="dots">🔵 Chấm</option>
+                    </select>
+                    <div class="dp-top-actions">
+                        <button type="button" class="dp-act-btn primary" id="dp-btn-send-pc" title="Copy hình vẽ vào Clipboard PC (Ctrl+V)">📋 Copy PC</button>
+                        <button type="button" class="dp-act-btn accent" id="dp-btn-paste-pc" title="Gửi ảnh vẽ và tự bấm Ctrl+V trên PC">🚀 Dán PC</button>
+                        <button type="button" class="dp-act-btn" id="dp-btn-save" title="Lưu ảnh PNG về điện thoại">💾</button>
+                    </div>
+                </div>
+
+                <!-- Wacom Easy Bar (auto-shown only in Wacom PC mode) -->
+                <div class="dp-wacom-bar" id="dp-wacom-bar">
+                    <button type="button" class="dp-wacom-btn active" id="dp-wacom-hover" title="Chuyển giữa Chạm là vẽ và Rê chuột định vị">✍️ Chạm=Vẽ</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-scope" title="Đổi vùng màn hình PC: Cửa sổ đang mở / Phóng 2× quanh chuột / Toàn màn hình">🪟 Cửa sổ PC</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-zoom-out" title="Thu nhỏ khung nhìn">➖</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-zoom-reset" title="Đặt lại tỉ lệ 1.0× (cũng hỗ trợ chụm/mở 2 ngón tay)">1.0×</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-zoom-in" title="Phóng to khung nhìn để viết/vẽ chi tiết nhỏ">➕</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-bind" title="Ghim nút Bút/Tẩy/Màu trên ĐT vào đúng nút trên phần mềm PC">🎯 Ghim nút</button>
+                    <button type="button" class="dp-wacom-btn active" id="dp-wacom-bg-toggle" title="Hiện/Ẩn ảnh nền màn hình PC ngay dưới ngón tay">👁️ Nền PC</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-refresh" title="Chụp mới màn hình PC">🔄</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-undo" title="Hoàn tác trên PC (Ctrl+Z)">↩️ PC</button>
+                    <button type="button" class="dp-wacom-btn" id="dp-wacom-redo" title="Làm lại trên PC (Ctrl+Y)">↪️ PC</button>
+                </div>
+
+                <div class="dp-stage" id="dp-stage">
+                    <img id="dp-pc-bg" class="dp-pc-bg" alt="" />
+                    <canvas id="dp-canvas"></canvas>
+                    <canvas id="dp-preview-canvas"></canvas>
+                    <div id="dp-wacom-cursor" class="dp-wacom-cursor"></div>
+                    <div id="dp-status-pill" class="dp-status-pill" aria-live="polite"></div>
+                </div>
+
+                <div class="dp-toolbar">
+                    <div class="dp-tool-row">
+                        <button type="button" class="dp-tool-btn active" data-dp-tool="pen" title="Bút viết mượt">🖊️</button>
+                        <button type="button" class="dp-tool-btn" data-dp-tool="highlighter" title="Bút dạ quang">🖍️</button>
+                        <button type="button" class="dp-tool-btn" data-dp-tool="line" title="Đường thẳng">📏</button>
+                        <button type="button" class="dp-tool-btn" data-dp-tool="rect" title="Hình chữ nhật">⬜</button>
+                        <button type="button" class="dp-tool-btn" data-dp-tool="circle" title="Hình tròn / Elip">⭕</button>
+                        <button type="button" class="dp-tool-btn" data-dp-tool="arrow" title="Mũi tên chú thích">↗️</button>
+                        <button type="button" class="dp-tool-btn" data-dp-tool="eraser" title="Cục tẩy">🧹</button>
+                        <span class="dp-sep"></span>
+                        <button type="button" class="dp-tool-btn" id="dp-btn-undo" title="Hoàn tác (Undo)">↩️</button>
+                        <button type="button" class="dp-tool-btn" id="dp-btn-redo" title="Làm lại (Redo)">↪️</button>
+                        <button type="button" class="dp-tool-btn danger" id="dp-btn-clear" title="Xóa toàn bộ bảng">🗑️</button>
+                    </div>
+                    <div class="dp-style-row">
+                        <div class="dp-swatches" id="dp-swatches">
+                            <button type="button" class="dp-swatch" data-dp-color="#0f172a" style="background:#0f172a" aria-label="Đen"></button>
+                            <button type="button" class="dp-swatch" data-dp-color="#f8fafc" style="background:#f8fafc" aria-label="Trắng"></button>
+                            <button type="button" class="dp-swatch" data-dp-color="#ef4444" style="background:#ef4444" aria-label="Đỏ"></button>
+                            <button type="button" class="dp-swatch active" data-dp-color="#38bdf8" style="background:#38bdf8" aria-label="Xanh dương"></button>
+                            <button type="button" class="dp-swatch" data-dp-color="#1d4ed8" style="background:#1d4ed8" aria-label="Xanh mực"></button>
+                            <button type="button" class="dp-swatch" data-dp-color="#10b981" style="background:#10b981" aria-label="Xanh lá"></button>
+                            <button type="button" class="dp-swatch" data-dp-color="#f59e0b" style="background:#f59e0b" aria-label="Vàng cam"></button>
+                            <button type="button" class="dp-swatch" data-dp-color="#a855f7" style="background:#a855f7" aria-label="Tím"></button>
+                            <input type="color" id="dp-color-pick" class="dp-color-pick" value="#38bdf8" title="Chọn màu bất kỳ" />
+                        </div>
+                        <div class="dp-size-wrap">
+                            <span id="dp-size-val" class="dp-size-val">4px</span>
+                            <input type="range" id="dp-size-rng" class="dp-size-rng" min="1" max="24" step="1" value="4" aria-label="Độ dày nét bút" />
+                        </div>
+                        <button type="button" class="dp-mini-chip active" id="dp-btn-smooth" title="Làm mượt nét viết (Stabilizer)">〰️ Mượt</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    <div id="tab-swipe-edge" class="edge-tab-bubble" role="button" tabindex="0" aria-label="Chạm hoặc vuốt thanh cạnh để chuyển tab, giữ 5 giây mở Cài đặt" title="Chạm / Vuốt để đổi Tab · Giữ 5s: Mở Cài đặt">
+        <span class="edge-grip" aria-hidden="true"></span>
+    </div>
+    <div id="tab-swipe-status" role="status" aria-live="polite" style="position:fixed;right:30px;top:33%;transform:translateY(-50%);z-index:91;pointer-events:none;color:#fff;font-size:0.78rem;font-weight:800;background:rgba(15,23,42,0.94);border:1px solid #38bdf8;border-radius:999px;padding:7px 14px;box-shadow:0 4px 14px rgba(0,0,0,0.6);display:none"></div>
+
+    <!-- TRACKPAD / INPUT / NUMPAD / SMOOTHNESS DEEP TUNER SHEET -->
+    <div class="tp-tuner-backdrop" id="tp-tuner-backdrop"></div>
+    <div class="tp-tuner-sheet" id="tp-tuner-sheet" aria-label="Hiệu chỉnh Sâu Trackpad, Ô nhập lệnh và Số đo">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0">
+            <strong style="font-size:0.92rem;color:#e0f2fe">🎛️ Tinh chỉnh Trackpad · Ô Lệnh &amp; Số Đo</strong>
+            <div style="display:flex;gap:6px;align-items:center">
+                <button type="button" class="drawer-cfg-btn" id="btn-tp-tuner-reset" style="margin-right:0;color:#fbbf24;border-color:rgba(251,191,36,0.45);background:rgba(245,158,11,0.12)">↺ Mặc định</button>
+                <button type="button" class="cfg-close-btn" id="btn-tp-tuner-close" aria-label="Đóng">✕</button>
+            </div>
+        </div>
+        <div class="tp-tuner-tabs" id="tp-tuner-tabs">
+            <button type="button" class="tp-tuner-tab active" data-tp-pane="fab">🎯 Nút góc</button>
+            <button type="button" class="tp-tuner-tab" data-tp-pane="input">📝 Ô lệnh</button>
+            <button type="button" class="tp-tuner-tab" data-tp-pane="numpad">🔢 Số đo</button>
+            <button type="button" class="tp-tuner-tab" data-tp-pane="smooth">✨ Độ mượt</button>
+        </div>
+        <div class="tp-tuner-body">
+            <!-- PANE 1: CORNER FAB -->
+            <div class="tp-tuner-pane active" data-tp-pane="fab">
+                <div class="tp-tuner-row"><span>Vị trí Nút góc Trackpad</span><select id="tu-fab-corner"><option value="top-right">Góc phải bên trên</option><option value="top-left">Góc trái bên trên</option><option value="bottom-right">Góc phải bên dưới</option><option value="bottom-left">Góc trái bên dưới</option></select></div>
+                <div class="tp-tuner-row"><span>Chạm 1 lần vào Nút góc</span><select id="tu-fab-tap"><option value="input">Mở Ô nhập lệnh CAD</option><option value="numpad">Mở Bảng Số đo &amp; Numpad</option></select></div>
+                <div class="tp-tuner-row"><span>Cỡ nút góc: <strong id="lbl-tu-fab-size">56px</strong></span><input type="range" id="tu-fab-size" min="44" max="72" step="2" value="56"></div>
+                <div class="tp-tuner-row"><span>Độ đậm nền nút: <strong id="lbl-tu-fab-op">95%</strong></span><input type="range" id="tu-fab-op" min="45" max="100" step="5" value="95"></div>
+                <label class="tp-tuner-chk"><span>Đổi hướng kéo Dọc ⇄ Ngang (Lệnh ⇄ Số đo)</span><input type="checkbox" id="tu-fab-swap"></label>
+                <label class="tp-tuner-chk"><span>Hiện Nút góc tròn trên Trackpad</span><input type="checkbox" id="tu-fab-show" checked></label>
+                <label class="tp-tuner-chk"><span>Hiện chữ hướng dẫn mờ nền Trackpad</span><input type="checkbox" id="tu-tp-hint" checked></label>
+            </div>
+
+            <!-- PANE 2: COMMAND INPUT DRAWER -->
+            <div class="tp-tuner-pane" data-tp-pane="input">
+                <div class="tp-tuner-row"><span>Vị trí Ô nhập lệnh</span><select id="tu-inp-pos"><option value="top">Trượt từ Trên xuống</option><option value="bottom">Trượt từ Dưới lên (Ngón cái)</option><option value="center">Hộp nổi giữa màn hình</option></select></div>
+                <div class="tp-tuner-row"><span>Bề rộng khung: <strong id="lbl-tu-inp-w">100%</strong></span><input type="range" id="tu-inp-w" min="72" max="100" step="2" value="100"></div>
+                <div class="tp-tuner-row"><span>Số dòng ô gõ: <strong id="lbl-tu-inp-rows">3</strong></span><input type="range" id="tu-inp-rows" min="2" max="6" step="1" value="3"></div>
+                <div class="tp-tuner-row"><span>Cỡ chữ nhập lệnh: <strong id="lbl-tu-inp-fs">16px</strong></span><input type="range" id="tu-inp-fs" min="13" max="22" step="1" value="16"></div>
+                <div class="tp-tuner-row"><span>Vị trí hàng nút Gửi/Xóa</span><select id="tu-inp-tbpos"><option value="bottom">Ở Dưới ô nhập (Mặc định)</option><option value="top">Ở Trên ô nhập</option></select></div>
+                <div class="tp-tuner-row"><span>Kiểu thanh nút lệnh</span><select id="tu-inp-tbstyle"><option value="full">Đầy đủ (6 nút)</option><option value="compact">Gọn 1 hàng</option><option value="minimal">Tối giản (Gửi · Nói · Xóa · ESC)</option></select></div>
+                <label class="tp-tuner-chk"><span>Hiện dòng hướng dẫn &amp; AI Lệnh ở chân ô</span><input type="checkbox" id="tu-inp-hint" checked></label>
+                <label class="tp-tuner-chk"><span>Tự giảm âm lượng PC về 0% khi nói</span><input type="checkbox" id="tu-voice-duck-pc" checked></label>
+                <button type="button" class="sub-bar-btn" id="btn-tu-preview-input" style="min-height:36px;background:rgba(56,189,248,0.16);border-color:#38bdf8;color:#bae6fd">👁️ Xem thử Ô nhập lệnh ngay</button>
+            </div>
+
+            <!-- PANE 3: MEASUREMENT & NUMPAD DRAWER -->
+            <div class="tp-tuner-pane" data-tp-pane="numpad">
+                <div class="tp-tuner-row"><span>Hướng trượt Bảng Số đo</span><select id="tu-np-pos"><option value="right">Trượt từ Phải sang</option><option value="left">Trượt từ Trái sang (Tay trái)</option><option value="bottom">Trượt từ Dưới lên (1 tay)</option></select></div>
+                <div class="tp-tuner-row"><span>Chế độ mặc định khi mở</span><select id="tu-np-defmode"><option value="calc">🧮 Máy tính Số đo CAD</option><option value="direct">⌨ Phím Numpad gửi thẳng PC</option></select></div>
+                <div class="tp-tuner-row"><span>Vị trí màn hình số đo</span><select id="tu-np-scr"><option value="top">Ở Trên bàn phím số</option><option value="bottom">Ở Dưới gần ngón tay</option><option value="compact">Thu gọn 1 dòng</option></select></div>
+                <div class="tp-tuner-row"><span>Kiểu sắp xếp phím số</span><select id="tu-np-preset"><option value="pc">Chuẩn PC (7-8-9 ở trên)</option><option value="phone">Điện thoại (1-2-3 ở trên)</option><option value="cad_measure">Nhấn mạnh Gửi Số đo CAD</option></select></div>
+                <div class="tp-tuner-row"><span>Độ rộng ngăn: <strong id="lbl-tu-np-w">94%</strong></span><input type="range" id="tu-np-w" min="65" max="100" step="1" value="94"></div>
+                <div class="tp-tuner-row"><span>Chiều cao ngăn: <strong id="lbl-tu-np-hpct">100%</strong></span><input type="range" id="tu-np-hpct" min="55" max="100" step="5" value="100"></div>
+                <div class="tp-tuner-row"><span>Chiều cao phím: <strong id="lbl-tu-np-kh">58px</strong></span><input type="range" id="tu-np-kh" min="42" max="78" step="2" value="58"></div>
+                <div class="tp-tuner-row"><span>Khoảng cách phím: <strong id="lbl-tu-np-gap">7px</strong></span><input type="range" id="tu-np-gap" min="4" max="14" step="1" value="7"></div>
+                <div class="tp-tuner-row"><span>Bo tròn phím: <strong id="lbl-tu-np-rad">13px</strong></span><input type="range" id="tu-np-rad" min="6" max="20" step="1" value="13"></div>
+                <div class="tp-tuner-row"><span>Cỡ chữ số đo: <strong id="lbl-tu-np-fs">100%</strong></span><input type="range" id="tu-np-fs" min="80" max="130" step="5" value="100"></div>
+                <button type="button" class="sub-bar-btn" id="btn-tu-preview-numpad" style="min-height:36px;background:rgba(34,197,94,0.15);border-color:#4ade80;color:#bbf7d0">👁️ Xem thử Bảng Số đo ngay</button>
+            </div>
+
+            <!-- PANE 4: SMOOTHNESS & ERGONOMICS -->
+            <div class="tp-tuner-pane" data-tp-pane="smooth">
+                <div class="tp-tuner-row"><span>Chế độ Mượt Trackpad</span><select id="tu-sm-mode"><option value="direct">⚡ 120Hz Trực tiếp (Mượt tức thì, không trễ rAF)</option><option value="balanced">Cân bằng rAF + Lọc rung nhẹ</option><option value="silky">Siêu mượt (rAF + EMA mịn)</option><option value="raw">Tức thì CAD 1:1 (Không lọc)</option></select></div>
+                <div class="tp-tuner-row"><span>Độ mịn lọc rung tay: <strong id="lbl-tu-sm-str">38%</strong></span><input type="range" id="tu-sm-str" min="0" max="85" step="5" value="38"></div>
+                <div class="tp-tuner-row"><span>Gia tốc con trỏ (Curve)</span><select id="tu-sm-accel"><option value="mac" selected>🍎 Chuẩn macOS (Chậm cực êm · Nhanh vút tầm)</option><option value="gentle">Mềm mượt tự nhiên</option><option value="dynamic">Tăng tốc nhanh màn rộng</option><option value="off">Tuyến tính 1:1 (Tắt gia tốc)</option></select></div>
+                <div class="tp-tuner-row"><span>Hiệu ứng Mở Bảng CAD</span><select id="tu-sm-openfx"><option value="spring" selected>🌊 Trượt lò xo chuẩn iOS (Spring Slide)</option><option value="morph">💫 Bung phóng macOS (Morph Pop)</option><option value="blur">🌫️ Hòa tan kính mờ (Blur Dissolve)</option><option value="flip">🃏 Lật mở 3D kỹ thuật (3D Unfold)</option></select></div>
+                <label class="tp-tuner-chk"><span>Cuộn quán tính mượt (2 ngón &amp; Thanh cuộn)</span><input type="checkbox" id="tu-sm-inertia" checked></label>
+                <label class="tp-tuner-chk"><span>Làm mờ nền Kính (Tắt để trượt 120Hz nhẹ máy)</span><input type="checkbox" id="tu-sm-blur" checked></label>
+                <div class="tp-tuner-row"><span>Thanh cuộn &amp; Chuột</span><select id="tu-tp-wheelpos"><option value="right">Thanh cuộn Phải</option><option value="left">Thanh cuộn Trái</option><option value="hidden">Ẩn thanh cuộn</option></select></div>
+                <label class="tp-tuner-chk"><span>Thuận tay trái (Đảo nút chuột Phải ⇄ Trái)</span><input type="checkbox" id="tu-tp-lefthand"></label>
+                <label class="tp-tuner-chk"><span>Hiện nút Chuột Giữa (MMB)</span><input type="checkbox" id="tu-tp-mid" checked></label>
+                <label class="tp-tuner-chk"><span>Hiện thanh nút CAD trên Trackpad (Orbit · Pan · Phím vẽ)</span><input type="checkbox" id="tu-tp-cadbar"></label>
+                <div class="tp-tuner-row"><span>Vị trí thanh nút CAD</span><select id="tu-tp-cadbar-pos"><option value="left">Dọc cạnh Trái Trackpad</option><option value="right">Dọc cạnh Phải Trackpad</option><option value="top">Trên đỉnh Trackpad</option><option value="bottom">Dưới Trackpad (2 hàng)</option></select></div>
+                <label class="tp-tuner-chk"><span>Hiện Bảng Phím Thích Ứng trên Trackpad (Thay bàn phím)</span><input type="checkbox" id="tu-tp-adaptdeck"></label>
+                <label class="tp-tuner-chk"><span>Tự bật 123 Số đo khi chạy lệnh CAD cần kích thước</span><input type="checkbox" id="tu-tp-adapt-autonum" checked></label>
+                <button type="button" class="tp-tuner-cta-btn" id="btn-tu-open-layout-edit">🎨 Sửa bố cục kéo-thả toàn trang Trackpad &amp; phím 3D (hoặc giữ 3D 8s)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DRAWER OVERLAY & SETTINGS SHEET -->
+    <div class="drawer-overlay" id="drawer-overlay"></div>
+    <div class="drawer-sheet" id="drawer-sheet">
+        <div class="drawer-handle"></div>
+        <div class="drawer-title">
+            <span>Cài đặt</span>
+            <div class="cfg-header-right">
+                <span class="cfg-sync-pill" id="settings-sync-status" role="status" aria-live="polite">Lưu trên thiết bị</span>
+                <button type="button" class="cfg-close-btn" id="btn-close-settings" aria-label="Đóng cài đặt">✕</button>
+            </div>
+        </div>
+
+        <div class="cfg-tabs" id="cfg-tabs" role="tablist">
+            <button type="button" class="cfg-tab-btn active" data-cfg-tab="control" role="tab" aria-selected="true">Điều khiển</button>
+            <button type="button" class="cfg-tab-btn" data-cfg-tab="layout" role="tab" aria-selected="false">Bố cục</button>
+            <button type="button" class="cfg-tab-btn" data-cfg-tab="profiles" role="tab" aria-selected="false">Hồ sơ</button>
+            <button type="button" class="cfg-tab-btn" data-cfg-tab="about" role="tab" aria-selected="false">Thông tin</button>
+        </div>
+
+        <div id="cfg-author-banner" role="button" tabindex="0" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;margin-bottom:8px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.28);border-radius:10px;font-size:0.72rem;color:#94a3b8;cursor:pointer;flex-shrink:0">
+            <span>👤 Tác giả: <strong id="cfg-banner-author" style="color:#7dd3fc">MinhThu</strong> · <span id="cfg-banner-ver">v2.7</span></span>
+            <span style="color:#38bdf8;font-weight:700">Thông tin ➔</span>
+        </div>
+
+        <div class="cfg-panels-scroll" id="cfg-panels-scroll">
+        <!-- TAB 1: ĐIỀU KHIỂN -->
+        <div class="cfg-tab-panel active" data-cfg-panel="control">
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Chọn nhanh cấu hình</span>
+                    <span class="cfg-card-sub">Áp dụng 1 chạm</span>
+                </div>
+                <div class="cfg-presets" id="cfg-presets">
+                    <button type="button" class="cfg-preset-btn" data-preset="precision">
+                        <span>Chính xác CAD</span>
+                        <small>Vẽ Sketch mịn</small>
+                    </button>
+                    <button type="button" class="cfg-preset-btn" data-preset="balanced">
+                        <span>Cân bằng</span>
+                        <small>Khuyên dùng</small>
+                    </button>
+                    <button type="button" class="cfg-preset-btn" data-preset="fast">
+                        <span>Mượt & Nhanh</span>
+                        <small>Màn hình lớn</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Chuột Trackpad & Zoom</span>
+                    <span class="cfg-card-sub">Bù điểm ảnh phụ</span>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Tốc độ chuột Trackpad</span><span class="val" id="val-tp-sens">1.6</span></div>
+                    <input type="range" class="setting-slider" id="cfg-tp-sens" min="0.5" max="4.0" step="0.1" value="1.6">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Tốc độ cuộn mượt (2 ngón / Wheel)</span><span class="val" id="val-scroll-sens">1.2</span></div>
+                    <input type="range" class="setting-slider" id="cfg-scroll-sens" min="0.3" max="3.0" step="0.1" value="1.2">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>🎯 Tinh chỉnh Gyro Trackpad (Giữ yên để bật)</span><input type="checkbox" id="cfg-gyro-aim-en" checked></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>🧊 Thanh nút CAD trên Trackpad (Orbit · Pan · Phím vẽ)</span><input type="checkbox" id="cfg-tp-cadbar"></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>📍 Vị trí thanh nút CAD</span></div>
+                    <select id="cfg-tp-cadbar-pos" class="cfg-field" style="margin:4px 0 0;padding:7px 8px;font-size:0.78rem !important">
+                        <option value="left">Dọc cạnh Trái Trackpad</option>
+                        <option value="right">Dọc cạnh Phải Trackpad</option>
+                        <option value="top">Trên đỉnh Trackpad</option>
+                        <option value="bottom">Dưới Trackpad (2 hàng)</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>⚡ Bảng Phím Thích Ứng trên Trackpad (Thay bàn phím)</span><input type="checkbox" id="cfg-tp-adaptdeck"></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>🔢 Tự bật 123 Số đo khi chạy lệnh CAD</span><input type="checkbox" id="cfg-tp-adapt-autonum" checked></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Biên độ tinh chỉnh Gyro</span><span class="val" id="val-gyro-aim-range">±40 px</span></div>
+                    <input type="range" class="setting-slider" id="cfg-gyro-aim-range" min="10" max="120" step="2" value="40">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Thời gian giữ kích hoạt</span><span class="val" id="val-gyro-aim-hold">0.50s</span></div>
+                    <input type="range" class="setting-slider" id="cfg-gyro-aim-hold" min="250" max="1200" step="50" value="500">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Độ nhạy nghiêng tinh chỉnh</span><span class="val" id="val-gyro-aim-gain">1.1×</span></div>
+                    <input type="range" class="setting-slider" id="cfg-gyro-aim-gain" min="0.5" max="2.5" step="0.1" value="1.1">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Tốc độ trượt Zoom 3D Orbit</span><span class="val" id="val-zoom-sens">3.0</span></div>
+                    <input type="range" class="setting-slider" id="cfg-zoom-sens" min="0.5" max="6.0" step="0.5" value="3.0">
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>🖐️ Trackpad Toàn Năng · Cử chỉ Đa Ngón</span>
+                    <span class="cfg-card-sub">2 · 3 · 4 ngón</span>
+                </div>
+                <div style="display:flex;gap:6px;margin-bottom:8px">
+                    <button type="button" class="sub-bar-btn" id="btn-tp-preset-win" style="min-height:32px;font-size:0.7rem">Chuẩn Laptop Windows</button>
+                    <button type="button" class="sub-bar-btn" id="btn-tp-preset-cad" style="min-height:32px;font-size:0.7rem;border-color:rgba(245,158,11,0.45);color:#fcd34d">CAD Pro (3 ngón Xoay/Pan)</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Chạm 2 ngón:</div>
+                        <select id="cfg-g-tap2" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Chụm / Tách 2 ngón:</div>
+                        <select id="cfg-g-pinch2" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Chạm 3 ngón:</div>
+                        <select id="cfg-g-tap3" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Kéo 3 ngón liên tục:</div>
+                        <select id="cfg-g-drag3" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Vuốt 3 ngón Lên:</div>
+                        <select id="cfg-g-sw3u" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Vuốt 3 ngón Xuống:</div>
+                        <select id="cfg-g-sw3d" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Vuốt 3 ngón Trái:</div>
+                        <select id="cfg-g-sw3l" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Vuốt 3 ngón Phải:</div>
+                        <select id="cfg-g-sw3r" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Chạm 4 ngón:</div>
+                        <select id="cfg-g-tap4" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:2px">Vuốt 4 ngón Trái / Phải:</div>
+                        <select id="cfg-g-sw4h" class="cfg-field" style="margin:0;padding:6px;font-size:0.74rem !important"></select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Cảm biến 3D Orbit (Gyro)</span>
+                    <span class="cfg-card-sub">Xoay model theo tay</span>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Độ nhạy Gyro</span><span class="val" id="val-sens">0.08</span></div>
+                    <input type="range" class="setting-slider" id="cfg-sens" min="0.02" max="0.5" step="0.01" value="0.08">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Làm mượt Gyro</span><span class="val" id="val-smooth">0.05</span></div>
+                    <input type="range" class="setting-slider" id="cfg-smooth" min="0.01" max="0.3" step="0.01" value="0.05">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Lọc rung tĩnh (Deadzone)</span><span class="val" id="val-dead">5.5</span></div>
+                    <input type="range" class="setting-slider" id="cfg-dead" min="0.5" max="15.0" step="0.5" value="5.5">
+                </div>
+                <div style="margin-top:10px">
+                    <button class="thumb-btn" id="btn-request-gyro" type="button" style="width:100%;background:#182032;border-color:#2e3d59">
+                        <span class="label">Cấp quyền cảm biến Gyro (iOS)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Đảo trục & Phản hồi</span>
+                    <span class="cfg-card-sub">Đồng bộ iOS / Android</span>
+                </div>
+                <div class="toggle-grid">
+                    <div class="toggle-btn" id="btn-inv-y">Đảo Lên/Xuống: TẮT</div>
+                    <div class="toggle-btn" id="btn-inv-x">Đảo Trái/Phải: TẮT</div>
+                    <div class="toggle-btn" id="btn-swap-xy">Đổi trục X/Y: TẮT</div>
+                    <div class="toggle-btn" id="btn-rot-mode">Cảm biến: Nghiêng máy</div>
+                    <div class="toggle-btn active" id="btn-haptic">Rung Haptic: BẬT</div>
+                    <div class="toggle-btn" id="btn-gyro-lock">Khóa Gyro: TẮT</div>
+                </div>
+            </div>
+
+            <div class="setting-row" hidden style="display:none">
+                <div class="setting-label"><span>Làm mượt Pro3D (6DoF)</span><span class="val" id="val-pro-smooth">0.18</span></div>
+                <input type="range" class="setting-slider" id="cfg-pro-smooth" min="0.05" max="0.45" step="0.01" value="0.18">
+            </div>
+            <div class="setting-row" hidden style="display:none">
+                <div class="setting-label"><span>Lọc rung Pro3D (6DoF)</span><span class="val" id="val-pro-dead">1.2</span></div>
+                <input type="range" class="setting-slider" id="cfg-pro-dead" min="0.2" max="3.5" step="0.1" value="1.2">
+            </div>
+        </div>
+
+        <!-- TAB 2: BỐ CỤC & NÚT -->
+        <div class="cfg-tab-panel" data-cfg-panel="layout">
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Phong cách Giao diện</span>
+                    <span class="cfg-card-sub">Dark Glass · Light Glass · Tinh giảm</span>
+                </div>
+                <div class="cfg-btn-row" style="margin-bottom:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+                    <button type="button" class="toggle-btn active" id="btn-surface-cyber" data-surface-style="cyber">🌙 Dark Glass</button>
+                    <button type="button" class="toggle-btn" id="btn-surface-light" data-surface-style="light">☀️ Light Glass</button>
+                    <button type="button" class="toggle-btn" id="btn-surface-lite" data-surface-style="lite">⚡ Tinh giảm</button>
+                </div>
+                <p style="font-size:0.68rem;color:var(--text-muted);line-height:1.35">Chọn Dark/Light Glass kiểu Apple hoặc bật <b>Tinh giảm</b> để tắt blur/bóng/hiệu ứng, chạy siêu mượt trên máy yếu.</p>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Phím tắt trên tab 3D Orbit</span>
+                    <span class="cfg-card-sub">2 chế độ nguồn phím</span>
+                </div>
+                <div class="cfg-btn-row" id="cfg-orbit-src-group" style="margin-bottom:6px">
+                    <button type="button" class="toggle-btn active" id="btn-orbit-src-custom" data-orbit-src="custom">Phím riêng (3D Orbit)</button>
+                    <button type="button" class="toggle-btn" id="btn-orbit-src-quickpad" data-orbit-src="quickpad">Dùng bảng Lệnh Nhanh</button>
+                </div>
+                <p style="font-size:0.68rem;color:var(--text-muted);line-height:1.35">Chọn "Phím riêng" để gán bộ phím tắt/tổ hợp/macro độc lập cho 3D Orbit (giữ 5s vào từng phím bất kỳ để sửa theo 3 kiểu).</p>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>🧠 Gợi ý AI lệnh học</span>
+                    <span class="cfg-card-sub">Bật / Tắt hiển thị</span>
+                </div>
+                <div class="toggle-grid" style="grid-template-columns:1fr">
+                    <button type="button" class="toggle-btn active" id="btn-cfg-ai-suggest">🧠 Gợi ý AI lệnh học: BẬT (Hiện)</button>
+                </div>
+                <p style="font-size:0.68rem;color:var(--text-muted);line-height:1.35;margin-top:6px">Tắt để ẩn thanh gợi ý AI thói quen trên tab Lệnh Nhanh và trong bảng chọn lệnh, giúp màn hình gọn gàng hơn.</p>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>🎮 Tab Tay cầm chơi game</span>
+                    <span class="cfg-card-sub">Ẩn / Hiện &amp; Chế độ</span>
+                </div>
+                <div class="toggle-grid" style="grid-template-columns:1fr;margin-bottom:8px">
+                    <button type="button" class="toggle-btn active" id="btn-cfg-gp-visible">🎮 Tab Tay cầm: BẬT (Hiện)</button>
+                </div>
+                <select id="sel-cfg-gp-preset" class="cfg-field" aria-label="Chế độ Tay cầm mặc định" style="margin-bottom:4px">
+                    <option value="fps">🎯 FPS / Hành động (WASD + Camera)</option>
+                    <option value="racing">🏎️ Đua xe (Buồng lái + Vô-lăng Gyro)</option>
+                    <option value="arcade">🕹️ Arcade / Đấu võ (Mũi tên + Z/X/C)</option>
+                </select>
+                <p style="font-size:0.68rem;color:var(--text-muted);line-height:1.35">Bật/tắt tab Tay cầm trên thanh điều hướng hoặc chọn chế độ chơi mặc định (tùy chỉnh sâu hơn trong Web Studio PC).</p>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>✍️ Tab Bảng vẽ &amp; Viết chữ</span>
+                    <span class="cfg-card-sub">Ẩn / Hiện &amp; Nền giấy</span>
+                </div>
+                <div class="toggle-grid" style="grid-template-columns:1fr;margin-bottom:8px">
+                    <button type="button" class="toggle-btn active" id="btn-cfg-dp-visible">✍️ Tab Bảng vẽ: BẬT (Hiện)</button>
+                </div>
+                <select id="sel-cfg-dp-mode" class="cfg-field" aria-label="Chế độ Bảng vẽ mặc định" style="margin-bottom:6px">
+                    <option value="local">📝 Bảng viết chữ &amp; Gửi ảnh sang PC</option>
+                    <option value="pc_rel">🖱️ Bút vẽ trực tiếp lên PC (Tương đối)</option>
+                    <option value="pc_abs">🖥️ Bảng vẽ Wacom PC (Toàn màn hình)</option>
+                </select>
+                <select id="sel-cfg-dp-paper" class="cfg-field" aria-label="Nền giấy Bảng vẽ mặc định" style="margin-bottom:6px">
+                    <option value="lined">📓 Giấy kẻ ngang (Viết chữ)</option>
+                    <option value="white">📄 Giấy trắng</option>
+                    <option value="dark">🌙 Nền tối Cyber</option>
+                    <option value="grid">📐 Lưới ô vuông kỹ thuật</option>
+                    <option value="dots">🔵 Lưới chấm (Dot Grid)</option>
+                </select>
+                <div class="setting-row" style="margin-bottom:4px">
+                    <div class="setting-label"><span>Thời gian giữ nét Wacom trước khi mờ</span><span class="val" id="val-cfg-dp-trail">1.50s</span></div>
+                    <input type="range" class="setting-slider" id="rng-cfg-dp-trail" min="0" max="5000" step="250" value="1500">
+                </div>
+                <p style="font-size:0.68rem;color:var(--text-muted);line-height:1.35">Dùng điện thoại làm bảng viết chữ, phác thảo hoặc bảng vẽ Wacom trực tiếp lên PC.</p>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Tùy chỉnh Phím Chức Năng · Tổ Hợp · Macro</span>
+                    <span class="cfg-card-sub">Theo từng cửa sổ</span>
+                </div>
+                <select id="cfg-qp-env-select" class="cfg-field" aria-label="Chọn môi trường làm việc">
+                    <option value="inventor:part">Inventor · Part 3D (Mặt / Cạnh / Khối)</option>
+                    <option value="inventor:sketch">Inventor · Sketch 2D / 3D</option>
+                    <option value="inventor:assembly">Inventor · Assembly (Lắp ráp)</option>
+                    <option value="inventor:drawing">Inventor · Drawing (Bản vẽ)</option>
+                    <option value="inventor:cmd">Inventor · Đang mở lệnh</option>
+                </select>
+                <div class="cfg-qp-mini" id="cfg-qp-mini-grid"></div>
+                <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
+                    <span style="font-size:0.68rem;color:var(--text-muted)">Chạm vào từng ô để đổi lệnh hoặc giữ 5s ngay ở tab Lệnh Nhanh</span>
+                    <button type="button" id="btn-cfg-qp-reset-env" class="sub-bar-btn" style="padding:5px 9px;min-height:30px;font-size:0.7rem;flex-shrink:0">Mặc định</button>
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Bố cục Tab 3D Orbit</span>
+                    <span class="cfg-card-sub">Kéo thả trực tiếp</span>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><span>Chiều cao nút lệnh bên trái (px)</span><span class="val" id="val-macro-height">44</span></div>
+                    <input type="range" class="setting-slider" id="cfg-macro-height" min="32" max="96" step="2" value="44">
+                </div>
+                <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+                    <button class="thumb-btn" id="btn-cfg-open-tp-tuner" type="button" style="width:100%;background:rgba(56,189,248,0.14);border-color:#38bdf8;color:#bae6fd">
+                        🎛️ Hiệu chỉnh Trackpad, Ô Nhập Lệnh, Số Đo &amp; Độ Mượt
+                    </button>
+                    <button class="thumb-btn" id="btn-edit-live-layout" type="button" style="width:100%;background:#182438;border-color:#38bdf8;color:#e0f2fe">
+                        Chỉnh vị trí Pan / Orbit / Zoom / Macro trực tiếp
+                    </button>
+                    <button class="thumb-btn" id="btn-open-layout-demo" hidden type="button" style="width:100%;background:#1b2233;border-color:#485572">
+                        <span class="label">Mở demo kéo-thả bố trí 3D Orbit</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Đặt lại cài đặt</span>
+                    <span class="cfg-card-sub">Khôi phục chuẩn</span>
+                </div>
+                <button class="thumb-btn" id="btn-reset-cfg" type="button" style="width:100%;background:#261519;border-color:#692731">
+                    <span class="label" style="color:#fda4af">Khôi phục cài đặt mặc định</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 4: TÁC GIẢ & THÔNG TIN (CHỈ HIỂN THỊ) -->
+        <div class="cfg-tab-panel" data-cfg-panel="about">
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>👤 Tác giả &amp; Phần mềm</span>
+                    <span class="cfg-card-sub" id="about-disp-version">v2.7</span>
+                </div>
+                <div class="about-kv-list">
+                    <div class="about-kv-item"><span class="ak">Phần mềm</span><span class="av" id="about-disp-app">MinhThu 3D Mouse Studio</span></div>
+                    <div class="about-kv-item"><span class="ak">Tên tác giả</span><span class="av" id="about-disp-author" style="color:#38bdf8">MinhThu</span></div>
+                    <div class="about-kv-item"><span class="ak">Vai trò / Đơn vị</span><span class="av" id="about-disp-role">Tác giả &amp; Phát triển</span></div>
+                    <div class="about-kv-item" id="about-row-contact"><span class="ak">Thông tin thêm</span><span class="av" id="about-disp-contact">MinhThu CAD Engineering Studio</span></div>
+                </div>
+            </div>
+
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span id="about-disp-extra-title">ℹ️ Thông tin phần mềm</span>
+                    <span class="cfg-card-sub">🔒 Chỉ hiển thị</span>
+                </div>
+                <div class="about-extra-box" id="about-disp-extra-body">Bộ điều khiển CAD 3D &amp; Touchpad đa năng · Hỗ trợ kết nối nhiều phần mềm CAD, lệnh gõ kèm Space tự động, Macro có kiểm tra chạy thật và báo cáo biểu đồ thói quen.</div>
+            </div>
+
+            <div class="cfg-author-footer">
+                Phát triển bởi <strong id="about-footer-author">MinhThu</strong> · Thông tin hiển thị cố định
+            </div>
+        </div>
+
+        <!-- TAB 3: HỒ SƠ CAD & JSON -->
+        <div class="cfg-tab-panel" data-cfg-panel="profiles">
+            <div class="cfg-card">
+                <div class="cfg-card-title">
+                    <span>Kho hồ sơ trên máy tính</span>
+                    <span class="cfg-card-sub">Đồng bộ tự động</span>
+                </div>
+                <input id="layout-name" class="cfg-field" placeholder="Tên hồ sơ mới (vd: Inventor Part)" maxlength="100">
+                <select id="saved-layout-list" class="cfg-field"></select>
+                <div class="cfg-btn-row">
+                    <button id="save-new-layout" type="button" class="sub-bar-btn">Lưu từ bố cục hiện tại</button>
+                    <button id="load-user-layout" type="button" class="sub-bar-btn">Nạp & Dùng ngay</button>
+                    <button id="edit-user-layout" type="button" class="sub-bar-btn">Sửa JSON</button>
+                    <button id="export-user-layout" type="button" class="sub-bar-btn">Xuất file JSON</button>
+                </div>
+                <p id="layout-library-status" role="status" aria-live="polite" style="font-size:0.72rem;color:#34d399;margin-top:8px"></p>
+            </div>
+
+            <details class="cfg-advanced">
+                <summary>Nâng cao: Thêm app / Sửa cấu hình JSON</summary>
+                <p style="font-size:0.7rem;color:var(--text-muted);margin:6px 0">Sửa name, app, exe (tên tiến trình .exe) và mảng buttons (id, label, key).</p>
+                <textarea id="layout-json-editor" rows="7" class="cfg-field" style="font-family:monospace;font-size:0.76rem;user-select:text;touch-action:auto" aria-label="Cấu hình layout JSON"></textarea>
+                <input type="file" id="layout-import-file" accept=".json,application/json" style="font-size:0.74rem;color:var(--text-secondary);margin-bottom:8px;width:100%">
+                <button id="import-user-layout" type="button" class="sub-bar-btn" style="width:100%">Lưu cấu hình JSON và dùng</button>
+            </details>
+        </div>
+        </div>
+    </div>
+
+    <!-- QUICKPAD & 3D ORBIT COMMAND PICKER / 3-MODE EDITOR MODAL -->
+    <div class="profile-modal" id="qp-edit-modal" style="z-index:130">
+        <div class="qp-edit-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0">
+                <strong id="qp-edit-title" style="color:#fff;font-size:0.96rem">Cấu hình nút #1</strong>
+                <button type="button" class="cfg-close-btn" id="btn-close-qp-edit" aria-label="Đóng">✕</button>
+            </div>
+            <div class="qp-mode-tabs" id="qp-edit-mode-tabs" role="tablist">
+                <button type="button" class="qp-mode-btn active" data-edit-mode="func">1. Chức năng</button>
+                <button type="button" class="qp-mode-btn" data-edit-mode="combo">2. Tổ hợp phím</button>
+                <button type="button" class="qp-mode-btn" data-edit-mode="macro">3. Phím Macro</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;background:#0b1120;border:1px solid #29364f;border-radius:12px;padding:8px 9px;margin-bottom:8px;flex-shrink:0">
+                <div class="qp-icon" id="qp-edit-preview-icon" style="width:40px;height:40px"></div>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
+                    <input id="qp-edit-label" class="cfg-field" placeholder="Tên nút hiển thị (vd: Fillet / Ctrl+S)" style="margin:0;padding:6px 9px;font-size:0.82rem">
+                    <div style="display:flex;gap:5px;align-items:center">
+                        <input id="qp-edit-cmd" class="cfg-field" placeholder="Lệnh CAD hoặc key:ctrl+shift+s" style="margin:0;flex:1;padding:6px 9px;font-size:0.74rem;font-family:monospace">
+                        <button type="button" class="voice-mic-btn" id="btn-qp-voice-cmd" style="padding:5px 9px;min-height:31px;font-size:0.76rem" title="Nói lệnh CAD / phím tắt">🎙️</button>
+                    </div>
+                </div>
+            </div>
+            <div id="qp-edit-catalog" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px">
+                <div id="qp-pane-func"></div>
+                <div id="qp-pane-combo" style="display:none">
+                    <div style="font-size:0.7rem;font-weight:800;color:#38bdf8;margin-bottom:5px;text-transform:uppercase">Chọn phím bổ trợ (Giữ nhiều phím):</div>
+                    <div class="qp-mod-grid" id="qp-combo-mods">
+                        <button type="button" class="qp-mod-chip" data-mod="ctrl">Ctrl</button>
+                        <button type="button" class="qp-mod-chip" data-mod="shift">Shift</button>
+                        <button type="button" class="qp-mod-chip" data-mod="alt">Alt</button>
+                        <button type="button" class="qp-mod-chip" data-mod="win">Win</button>
+                    </div>
+                    <div style="font-size:0.7rem;font-weight:800;color:#38bdf8;margin:6px 0 5px;text-transform:uppercase">Chọn phím chính:</div>
+                    <div class="qp-key-chip-grid" id="qp-combo-keys"></div>
+                    <div style="font-size:0.7rem;font-weight:800;color:#94a3b8;margin:6px 0 5px;text-transform:uppercase">Tổ hợp hay dùng:</div>
+                    <div class="qp-cat-grid" id="qp-combo-presets"></div>
+                </div>
+                <div id="qp-pane-macro" style="display:none">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px">
+                        <div style="font-size:0.7rem;font-weight:800;color:#fbbf24;text-transform:uppercase">📚 Macro từ PC Studio (Chọn nhanh):</div>
+                        <button type="button" id="btn-qp-new-macro" class="sub-bar-btn" style="min-height:24px;padding:2px 7px;font-size:0.66rem;border-color:#38bdf8;color:#7dd3fc">🧹 Làm trống bước</button>
+                    </div>
+                    <div class="qp-cat-grid" id="qp-user-macros-list" style="margin-bottom:6px"></div>
+                    <div style="font-size:0.7rem;font-weight:800;color:#38bdf8;margin-bottom:5px;text-transform:uppercase">Mẫu Macro dựng sẵn (1 chạm):</div>
+                    <div class="qp-cat-grid" id="qp-macro-templates"></div>
+                    <div style="font-size:0.7rem;font-weight:800;color:#fbbf24;margin:6px 0 5px;text-transform:uppercase">Các bước trong chuỗi Macro:</div>
+                    <div id="qp-macro-steps-list"></div>
+                    <div style="font-size:0.68rem;font-weight:800;color:#93c5fd;margin:6px 0 4px;text-transform:uppercase">Chèn nhanh phím chức năng (1 chạm):</div>
+                    <div id="qp-macro-quick-keys" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="enter" style="min-height:28px;padding:3px 8px;font-size:0.7rem;border-color:#38bdf8">↵ Enter</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="space" style="min-height:28px;padding:3px 8px;font-size:0.7rem;border-color:#38bdf8">␣ Cách</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="shift" style="min-height:28px;padding:3px 8px;font-size:0.7rem;border-color:#818cf8">⇧ Shift</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="ctrl" style="min-height:28px;padding:3px 8px;font-size:0.7rem;border-color:#818cf8">Ctrl</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="alt" style="min-height:28px;padding:3px 8px;font-size:0.7rem;border-color:#818cf8">Alt</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="esc" style="min-height:28px;padding:3px 7px;font-size:0.7rem">Esc</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="tab" style="min-height:28px;padding:3px 7px;font-size:0.7rem">Tab</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="backspace" style="min-height:28px;padding:3px 7px;font-size:0.7rem">⌫ BS</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="delete" style="min-height:28px;padding:3px 7px;font-size:0.7rem">Del</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="ctrl+z" style="min-height:28px;padding:3px 7px;font-size:0.7rem">Ctrl+Z</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="up" style="min-height:28px;padding:3px 7px;font-size:0.7rem">↑</button>
+                        <button type="button" class="sub-bar-btn qp-mkey-btn" data-mkey="down" style="min-height:28px;padding:3px 7px;font-size:0.7rem">↓</button>
+                    </div>
+                    <div style="display:flex;gap:5px;margin-top:6px">
+                        <input id="qp-macro-step-input" class="cfg-field" placeholder="Lệnh CAD (dli, tr), phím (ctrl+s)..." style="margin:0;flex:1;padding:6px 8px;font-size:0.74rem">
+                        <button type="button" class="voice-mic-btn" id="btn-qp-voice-macro" style="padding:5px 8px;min-height:32px;font-size:0.74rem" title="Nói bước hoặc chuỗi Macro">🎙️</button>
+                        <button type="button" id="btn-macro-add-cad" class="sub-bar-btn" style="padding:5px 7px;min-height:32px;font-size:0.7rem;border-color:#38bdf8;color:#7dd3fc">+ CAD</button>
+                        <button type="button" id="btn-macro-add-key" class="sub-bar-btn" style="padding:5px 8px;min-height:32px;font-size:0.72rem">+ Bước</button>
+                        <button type="button" id="btn-macro-add-delay" class="sub-bar-btn" style="padding:5px 8px;min-height:32px;font-size:0.72rem">+ 60ms</button>
+                    </div>
+                </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;background:#0f172a;border:1px solid #334155;border-radius:9px;font-size:0.74rem;font-weight:700;color:#fde68a;cursor:pointer;flex-shrink:0"><input type="checkbox" id="qp-edit-locked" style="accent-color:#f59e0b;width:16px;height:16px"> <span>📌 Ghim cố định ô này (AI không tự động thay)</span></label>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-shrink:0">
+                <button type="button" class="sub-bar-btn" id="btn-qp-slot-reset" style="flex:1;min-height:38px;color:#fbbf24;border-color:rgba(251,191,36,0.35)">Mặc định ô này</button>
+                <button type="button" class="sub-bar-btn" id="btn-qp-slot-save" style="flex:1.4;min-height:38px;background:var(--accent);color:#09111f;font-weight:900">Lưu thay đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELEMETRY & INVERT SYNC MODAL -->
+    <div class="modal-overlay" id="telemetry-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:16px;align-items:center;justify-content:center">
+        <div style="background:#161f2e;border:1px solid #2d3c52;border-radius:12px;max-width:540px;width:100%;max-height:86dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:18px;color:#f8fafc;box-shadow:0 12px 36px rgba(0,0,0,0.6)">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2d3c52;padding-bottom:10px;margin-bottom:12px">
+                <strong style="font-size:1.1rem;color:#38bdf8">📡 Bảng Giám Sát Cảm Biến & Đảo Trục Đồng Bộ</strong>
+                <button class="sub-bar-btn" id="btn-close-telemetry" style="min-height:32px;padding:2px 10px;font-size:12px">Đóng ✕</button>
+            </div>
+
+            <!-- LIVE VU METERS -->
+            <div style="background:#0c121c;border:1px solid #222f42;border-radius:8px;padding:12px;margin-bottom:12px">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+                    <span style="color:#94a3b8">Cảm biến / Nguồn:</span>
+                    <span id="tel-sensor-source" style="font-weight:700;color:#fff">--</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+                    <span style="color:#94a3b8">Góc màn hình:</span>
+                    <span id="tel-screen-angle" style="font-weight:700;color:#38bdf8">--</span>
+                </div>
+
+                <div style="margin-top:10px;font-size:11px;font-weight:700;color:#94a3b8">BIÊN ĐỘ GÓC NGHIÊNG THỜI GIAN THỰC:</div>
+                <div style="margin-top:4px">
+                    <div style="display:flex;justify-content:space-between;font-size:12px">
+                        <span>Lên / Xuống (Pitch / Rx):</span><span id="tel-val-pitch" style="font-weight:700">0.0°/s</span>
+                    </div>
+                    <div style="height:8px;background:#1e293b;border-radius:4px;overflow:hidden;margin-top:2px">
+                        <div id="tel-bar-pitch" style="height:100%;width:50%;background:#38bdf8;transition:width 0.05s"></div>
+                    </div>
+                </div>
+                <div style="margin-top:6px">
+                    <div style="display:flex;justify-content:space-between;font-size:12px">
+                        <span>Trái / Phải (Yaw / Ry):</span><span id="tel-val-yaw" style="font-weight:700">0.0°/s</span>
+                    </div>
+                    <div style="height:8px;background:#1e293b;border-radius:4px;overflow:hidden;margin-top:2px">
+                        <div id="tel-bar-yaw" style="height:100%;width:50%;background:#38bdf8;transition:width 0.05s"></div>
+                    </div>
+                </div>
+                <div style="margin-top:6px">
+                    <div style="display:flex;justify-content:space-between;font-size:12px">
+                        <span>Nghiêng khung (Roll / Rz):</span><span id="tel-val-roll" style="font-weight:700">0.0°/s</span>
+                    </div>
+                    <div style="height:8px;background:#1e293b;border-radius:4px;overflow:hidden;margin-top:2px">
+                        <div id="tel-bar-roll" style="height:100%;width:50%;background:#38bdf8;transition:width 0.05s"></div>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;padding-top:6px;border-top:1px dashed #222f42">
+                    <span style="color:#94a3b8">Tín hiệu gửi PC:</span>
+                    <span id="tel-val-steps" style="font-family:monospace;font-weight:700;color:#22c55e">dx=0, dy=0</span>
+                </div>
+            </div>
+
+            <!-- BỘ NÚT ĐẢO TRỤC 6DOF (Tạm tắt) -->
+            <div id="tel-sixdof-block" hidden style="display:none">
+                <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:6px">1. CÁC HƯỚNG 6DOF PRO3D (Bấm đổi lập tức):</div>
+                <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;margin-bottom:12px">
+                    <button class="sub-bar-btn" id="pop-six-rx" type="button" style="min-height:40px;font-size:12px">Đảo Rx: TẮT</button>
+                    <button class="sub-bar-btn" id="pop-six-ry" type="button" style="min-height:40px;font-size:12px">Đảo Ry: TẮT</button>
+                    <button class="sub-bar-btn" id="pop-six-rz" type="button" style="min-height:40px;font-size:12px">Đảo Rz: TẮT</button>
+                    <button class="sub-bar-btn" id="pop-six-tx" type="button" style="min-height:40px;font-size:12px">Đảo X: TẮT</button>
+                    <button class="sub-bar-btn" id="pop-six-ty" type="button" style="min-height:40px;font-size:12px">Đảo Y: TẮT</button>
+                    <button class="sub-bar-btn" id="pop-six-tz" type="button" style="min-height:40px;font-size:12px">Đảo Z: TẮT</button>
+                </div>
+            </div>
+
+            <!-- BỘ NÚT ĐẢO TRỤC 3DOF ORBIT & PAN -->
+            <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:6px">CÁC HƯỚNG 3DOF ORBIT & PAN:</div>
+            <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:6px;margin-bottom:12px">
+                <button class="sub-bar-btn" id="pop-inv-y" type="button" style="min-height:40px;font-size:12px">Đảo Orbit Lên/Xuống: TẮT</button>
+                <button class="sub-bar-btn" id="pop-inv-x" type="button" style="min-height:40px;font-size:12px">Đảo Orbit Trái/Phải: TẮT</button>
+                <button class="sub-bar-btn" id="pop-swap-xy" type="button" style="min-height:40px;font-size:12px">Đổi trục X/Y Orbit: TẮT</button>
+                <button class="sub-bar-btn" id="pop-inv-zoom" type="button" style="min-height:40px;font-size:12px">Đảo Vuốt Zoom: TẮT</button>
+                <button class="sub-bar-btn" id="pop-pan-inv-y" type="button" style="min-height:40px;font-size:12px">Đảo Pan Lên/Xuống: TẮT</button>
+                <button class="sub-bar-btn" id="pop-pan-inv-x" type="button" style="min-height:40px;font-size:12px">Đảo Pan Trái/Phải: TẮT</button>
+            </div>
+
+            <!-- CHỌN HƯỚNG CẦM MÁY -->
+            <div style="margin-top:10px;font-size:12px">
+                <label style="display:flex;justify-content:space-between;align-items:center">
+                    <span>Hướng cầm máy (Khử lỗi khóa xoay):</span>
+                    <select id="pop-orient-mode" style="background:#1e293b;color:#fff;border:1px solid #334155;padding:6px;border-radius:6px;font-size:16px">
+                        <option value="auto">Tự động (Khuyên dùng)</option>
+                        <option value="landscape">Cố định Cầm Ngang (90°)</option>
+                        <option value="landscape_rev">Cố định Ngang Ngược (270°)</option>
+                        <option value="portrait">Cố định Cầm Dọc (0°)</option>
+                    </select>
+                </label>
+            </div>
+
+            <div style="margin-top:14px;padding-top:10px;border-top:1px solid #2d3c52;font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;align-items:center">
+                <span>Đồng bộ 2 chiều qua PC: <a href="/monitor" target="_blank" style="color:#38bdf8;text-decoration:underline">/monitor</a></span>
+                <span id="tel-sync-status" style="color:#22c55e">Đang phát dữ liệu</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE PICKER MODAL -->
+    <div class="profile-modal" id="profile-modal">
+        <div class="profile-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-shrink:0">
+                <strong style="font-size:1.05rem">Chọn phần mềm / Cửa sổ</strong>
+                <button class="icon-btn" id="btn-close-profile-modal">✕</button>
+            </div>
+            <div id="profile-options-list" class="profile-options-scroll">
+                <!-- Dynamically generated -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 2-WAY LAN FILE TRANSFER MODAL (Phone <-> PC) -->
+    <div class="profile-modal" id="transfer-modal">
+        <div class="profile-modal-card transfer-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-shrink:0">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
+                    <strong style="font-size:1.02rem;color:#38bdf8">🔄 Trao đổi Ảnh & File LAN</strong>
+                    <span id="lan-peers-pill" class="lan-peers-pill" hidden></span>
+                </div>
+                <button class="icon-btn" id="btn-close-transfer-modal" type="button">✕</button>
+            </div>
+            <div id="chat-scope-tabs" class="chat-scope-tabs" role="tablist" aria-label="Chọn kênh chat">
+                <button type="button" class="chat-scope-tab active" data-chat-scope="group" role="tab" aria-selected="true">
+                    <span>🌐 Nhóm chung</span>
+                    <span id="chat-scope-badge-group" class="chat-scope-badge" hidden>0</span>
+                </button>
+                <button type="button" class="chat-scope-tab scope-pc" data-chat-scope="pc" role="tab" aria-selected="false">
+                    <span id="chat-scope-pc-label">💻 Riêng PC chính</span>
+                    <span id="chat-scope-badge-pc" class="chat-scope-badge" hidden>0</span>
+                </button>
+            </div>
+            <div id="chat-scope-hint" class="chat-scope-hint">
+                🌐 Mặc định: Tin nhắn &amp; tệp chia sẻ chung tất cả thiết bị trong LAN
+            </div>
+            <button id="btn-transfer-pick-upload" class="transfer-upload-cta" type="button">
+                <span id="transfer-upload-cta-title">📤 Chọn Ảnh / File gửi Nhóm chung</span>
+                <small id="transfer-upload-cta-sub">Đồng bộ tới PC chính &amp; máy LAN · Ảnh tự copy Clipboard PC</small>
+            </button>
+            <button id="btn-toggle-pc-files" class="transfer-pc-toggle-btn" type="button" aria-expanded="false">
+                <span>📥 File từ PC gửi xuống <span id="pc-files-count-badge" class="pc-files-count">(0)</span></span>
+                <span id="pc-files-chevron" class="pc-files-chevron">▸</span>
+            </button>
+            <div id="pc-shared-panel" class="transfer-pc-panel" hidden>
+                <div class="transfer-sec-hdr" style="margin-bottom:6px">
+                    <span style="font-size:0.74rem;opacity:0.8">Chỉ tải khi bạn bấm ⬇️ Tải</span>
+                    <button class="transfer-mini-btn" id="btn-transfer-refresh-pc" type="button">🔄 Làm mới</button>
+                </div>
+                <div id="pc-shared-list" class="transfer-file-list">
+                    <div class="transfer-empty">Bấm để xem danh sách tệp từ PC.</div>
+                </div>
+            </div>
+            <div class="transfer-sec-hdr" style="margin-top:10px">
+                <span id="chat-sec-title">🌐 Chat Nhóm chung (Tất cả thiết bị)</span>
+                <button class="transfer-mini-btn" id="btn-chat-clear-all" type="button" title="Xóa lịch sử tab hiện tại">🗑️ Xóa lịch sử</button>
+            </div>
+            <div class="chat-history-bar">
+                <input id="inp-chat-search" class="chat-search-input" type="search" placeholder="🔍 Tìm tin nhắn, file..." autocomplete="off" />
+                <button type="button" class="chat-filter-pill active" data-chat-filter="all">Tất cả</button>
+                <button type="button" class="chat-filter-pill" data-chat-filter="file">Tệp</button>
+                <button type="button" class="chat-filter-pill" data-chat-filter="link">Link</button>
+            </div>
+            <div id="transfer-emoji-strip" class="transfer-emoji-strip" hidden>
+                <button type="button" class="emoji-chip" data-emoji="😀">😀</button>
+                <button type="button" class="emoji-chip" data-emoji="😂">😂</button>
+                <button type="button" class="emoji-chip" data-emoji="❤️">❤️</button>
+                <button type="button" class="emoji-chip" data-emoji="👍">👍</button>
+                <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
+                <button type="button" class="emoji-chip" data-emoji="🎉">🎉</button>
+                <button type="button" class="emoji-chip" data-emoji="😍">😍</button>
+                <button type="button" class="emoji-chip" data-emoji="🙏">🙏</button>
+                <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
+                <button type="button" class="emoji-chip" data-emoji="📌">📌</button>
+                <button type="button" class="emoji-chip" data-emoji="🚀">🚀</button>
+                <button type="button" class="emoji-chip" data-emoji="💡">💡</button>
+            </div>
+            <div id="pc-notes-list" class="transfer-file-list transfer-chat-list" style="max-height:34vh">
+                <div class="transfer-empty">Chưa có tin nhắn hay link nào.</div>
+            </div>
+            <div id="transfer-note-bar" class="transfer-note-bar" style="margin-top:8px;margin-bottom:0">
+                <button id="btn-transfer-chat-file" class="transfer-mini-btn" type="button" title="Chọn Ảnh/File gửi vào Nhóm chung">📎</button>
+                <button id="btn-transfer-emoji-toggle" class="transfer-mini-btn" type="button" title="Chọn Emoji">😊</button>
+                <input id="inp-transfer-note" class="transfer-note-input" type="text" placeholder="🌐 Nhắn vào Nhóm chung (tất cả thiết bị)..." autocomplete="off" />
+                <button id="btn-transfer-send-note" class="transfer-note-send" type="button" title="Gửi">↑</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mt-standby-overlay" class="mt-standby-overlay" hidden aria-hidden="true"></div>
+    <script src="local-bridge.js"></script>
+    <script src="static/standby_screen.js?v=10"></script>
+    <script src="static/app.js?v=111"></script>
+</body>
+</html>

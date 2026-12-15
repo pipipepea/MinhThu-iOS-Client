@@ -2,10 +2,20 @@ name: Build Unsigned IPA for iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS Runner Label'
+        required: false
+        default: 'macos-latest'
+        type: choice
+        options:
+          - macos-latest
+          - macos-15-intel
+          - macos-14
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
