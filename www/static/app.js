@@ -867,6 +867,15 @@
             if (typeof window !== 'undefined' && typeof window.__MT_PC_ORIGIN__ === 'string' && window.__MT_PC_ORIGIN__) {
                 return window.__MT_PC_ORIGIN__.replace(/\/+$/, '');
             }
+            // The iOS launcher opens this bundled page locally and passes the selected
+            // PC as ?pc=<origin>. Fall back to that value if local-bridge.js did not run.
+            if (typeof location !== 'undefined' && location.search) {
+                const selectedPc = new URLSearchParams(location.search).get('pc');
+                if (selectedPc) {
+                    const u = new URL(selectedPc);
+                    if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+                }
+            }
             if (typeof location !== 'undefined' && location.origin) return location.origin;
         } catch (_) {}
         return '';
