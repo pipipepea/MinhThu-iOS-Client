@@ -95,8 +95,15 @@
 
   function buildAppUrl(pc) {
     const origin = `${pc.proto}://${pc.host}:${pc.port}`;
+    const host = String(pc.host || "").trim().toLowerCase();
+    const octets = host.split(".").map(Number);
+    const isTailnet = host.endsWith(".ts.net") || (octets.length === 4 && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127);
     // Use pre-bundled local controller.html inside native iOS shell (~0.2s boot, 0 PC static file load)
     if (plugins) {
+      // For Tailscale, load the controller from the PC itself. This gives iOS WebKit
+      // a same-origin page for HTTP APIs and WebSocket instead of cross-origin calls
+      // from the local Capacitor bundle, which fail on some iOS VPN configurations.
+      if (isTailnet) return `${origin}/?mt_ios_app=1`;
       return `controller.html?pc=${encodeURIComponent(origin)}&name=${encodeURIComponent(pc.name || "")}`;
     }
     return `${origin}/?mt_ios_app=1`;
