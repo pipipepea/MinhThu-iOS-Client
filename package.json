@@ -1,6 +1,6 @@
 {
   "name": "minhthu-touchpad-ios",
-  "version": "2.9.7",
+  "version": "3.0.1",
   "private": true,
   "description": "MinhThu 3D Mouse Touchpad iOS/iPadOS Hybrid Capacitor Client (Option B)",
   "scripts": {

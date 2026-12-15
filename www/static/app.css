@@ -3076,14 +3076,49 @@ html.fx-anim-fast .ribbon-btn, html.fx-anim-fast .click-btn, html.fx-anim-fast .
     position: absolute;
     left: 0;
     top: 0;
-    width: 22px;
-    height: 22px;
+    width: 14px;
+    height: 14px;
     pointer-events: none;
     z-index: 19;
     will-change: transform;
     transform-origin: 0 0;
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+    opacity: 0.78;
 }
+.mirror-pc-cursor svg { width: 14px; height: 14px; }
+.mirror-edge-scroll {
+    position: absolute;
+    z-index: 24;
+    top: 50%;
+    right: max(5px, env(safe-area-inset-right));
+    transform: translateY(-50%);
+    width: 26px;
+    height: min(42%, 240px);
+    min-height: 108px;
+    padding: 7px 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid rgba(125, 211, 252, .35);
+    border-radius: 999px;
+    color: rgba(224, 242, 254, .86);
+    background: rgba(8, 17, 30, .48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-size: 10px;
+    font-weight: 800;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    opacity: .68;
+    transition: opacity .16s ease, background .16s ease;
+}
+.mirror-edge-scroll:active, .mirror-edge-scroll.is-scrolling { opacity: 1; background: rgba(2, 132, 199, .72); }
+.mirror-edge-scroll i { width: 3px; flex: 1; margin: 5px 0; border-radius: 9px; background: rgba(125, 211, 252, .48); }
+.mirror-wrap.role-controller .mirror-edge-scroll,
+.mirror-wrap.role-display .mirror-edge-scroll { display: none; }
 .mirror-vcursor .mvc-ring {
     position: absolute;
     inset: 0;

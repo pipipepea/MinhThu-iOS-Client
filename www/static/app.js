@@ -13225,6 +13225,53 @@
         null,
         () => (mirrorSensSlider ? Number(mirrorSensSlider.value || 1.4) : 1.4)
     );
+    // Edge-mounted fast scroll control for the PC preview, with a short
+    // decaying wheel stream after a flick for quick long-page navigation.
+    const mirrorEdgeScroll = document.getElementById('mirror-edge-scroll');
+    if (mirrorEdgeScroll) {
+        let edgePointer = null;
+        let edgeLastY = 0;
+        let edgeVelocity = 0;
+        let edgeFrame = 0;
+        let edgeLastAt = 0;
+        const edgeEmit = (amount) => {
+            const wheel = Math.max(-120, Math.min(120, amount));
+            if (Math.abs(wheel) >= 1 && typeof sendBinary === 'function') sendBinary(2, 0, Math.trunc(wheel));
+        };
+        mirrorEdgeScroll.addEventListener('pointerdown', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            try { mirrorEdgeScroll.setPointerCapture(e.pointerId); } catch (_) {}
+            edgePointer = e.pointerId; edgeLastY = e.clientY; edgeLastAt = performance.now(); edgeVelocity = 0;
+            mirrorEdgeScroll.classList.add('is-scrolling');
+            if (edgeFrame) cancelAnimationFrame(edgeFrame);
+        });
+        mirrorEdgeScroll.addEventListener('pointermove', (e) => {
+            if (edgePointer !== e.pointerId) return;
+            e.preventDefault(); e.stopPropagation();
+            const dy = e.clientY - edgeLastY;
+            const now = performance.now();
+            const dt = Math.max(8, now - edgeLastAt);
+            edgeLastY = e.clientY; edgeLastAt = now;
+            const delta = -dy * 2.8;
+            edgeEmit(delta);
+            edgeVelocity = Math.max(-95, Math.min(95, delta * (16 / dt) * 1.35));
+        });
+        const finishEdgeScroll = (e) => {
+            if (edgePointer !== e.pointerId) return;
+            edgePointer = null;
+            mirrorEdgeScroll.classList.remove('is-scrolling');
+            let v = edgeVelocity;
+            const tick = () => {
+                v *= 0.88;
+                if (Math.abs(v) < 2) { edgeFrame = 0; return; }
+                edgeEmit(v * 0.16);
+                edgeFrame = requestAnimationFrame(tick);
+            };
+            edgeFrame = requestAnimationFrame(tick);
+        };
+        mirrorEdgeScroll.addEventListener('pointerup', finishEdgeScroll);
+        mirrorEdgeScroll.addEventListener('pointercancel', finishEdgeScroll);
+    }
     wireMirrorMouseBtn(document.getElementById('btn-mc-lmb'), 'left_down', 'left_up');
     wireMirrorMouseBtn(document.getElementById('btn-mc-mmb'), 'middle_down', 'middle_up');
     wireMirrorMouseBtn(document.getElementById('btn-mc-rmb'), 'right_down', 'right_up');
@@ -13301,6 +13348,20 @@
         haptic(12);
     });
     if (mkbInput) {
+        const mirrorKbDock = document.getElementById('mirror-kb-dock');
+        const revealMirrorKeyboardInput = () => {
+            [100, 320].forEach((delay) => setTimeout(() => {
+                if (document.activeElement !== mkbInput) return;
+                mkbInput.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+                if (mirrorKbDock && mirrorKbDock.scrollIntoView) mirrorKbDock.scrollIntoView({ behavior: 'smooth', block: 'end', inline: 'nearest' });
+            }, delay));
+        };
+        mkbInput.addEventListener('focus', revealMirrorKeyboardInput);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => {
+                if (document.activeElement === mkbInput) revealMirrorKeyboardInput();
+            }, { passive: true });
+        }
         mkbInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
