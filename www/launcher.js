@@ -138,10 +138,26 @@
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const tm = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const nativeHttp = plugins?.CapacitorHttp;
+    const request = async (url) => {
+      // Call Capacitor's native HTTP plugin directly for the iOS launcher. This avoids
+      // WKWebView fetch/CORS differences when reaching a peer over the Tailscale VPN.
+      if (nativeHttp && typeof nativeHttp.get === "function") {
+        const result = await nativeHttp.get({
+          url,
+          headers: { "Cache-Control": "no-cache" },
+          connectTimeout: timeoutMs,
+          readTimeout: timeoutMs,
+        });
+        return { ok: Number(result?.status) >= 200 && Number(result?.status) < 300, status: Number(result?.status) || 0 };
+      }
+      return fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+    };
+    let failureLabel = "Chưa thấy";
     try {
-      let resp = await fetch(`${base}/api/ios-ping`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      let resp = await request(`${base}/api/ios-ping`);
       if (!resp.ok && resp.status === 404) {
-        resp = await fetch(`${base}/api/apps/registry`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        resp = await request(`${base}/api/apps/registry`);
       }
       if (gen !== pingGeneration) return false;
       const elapsed = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0));
@@ -149,11 +165,15 @@
         setStatus(pc.id, "online", "Sẵn sàng", elapsed);
         return true;
       }
-    } catch (_) {}
+      failureLabel = resp.status ? `HTTP ${resp.status}` : "Phản hồi lỗi";
+    } catch (err) {
+      failureLabel = err?.name === "AbortError" ? "Hết thời gian" : "Lỗi mạng";
+      console.warn("PC probe failed", { url: `${base}/api/ios-ping`, name: err?.name, message: err?.message });
+    }
     finally {
       if (tm) clearTimeout(tm);
     }
-    if (gen === pingGeneration) setStatus(pc.id, "offline", "Chưa thấy", null);
+    if (gen === pingGeneration) setStatus(pc.id, "offline", failureLabel, null);
     return false;
   }
 
