@@ -514,7 +514,10 @@
 
     function _getAddrCfgKey() {
         try {
-            const host = (typeof location !== 'undefined' && location && location.host) ? String(location.host).trim().toLowerCase() : 'local';
+            const parts = (typeof _getPcUrlParts === 'function') ? _getPcUrlParts() : null;
+            const host = (parts && parts.host)
+                ? String(parts.host).trim().toLowerCase()
+                : ((typeof location !== 'undefined' && location && location.host) ? String(location.host).trim().toLowerCase() : 'local');
             return 'minhthu_3dmouse_cfg::addr::' + (host || 'local');
         } catch (_) {
             return 'minhthu_3dmouse_cfg::addr::local';
@@ -624,7 +627,9 @@
         if (!msg || typeof msg !== 'object') return false;
         const targetId = String(msg.targetDeviceId || 'all');
         if (targetId !== 'all' && targetId !== deviceId) return false;
-        const pcKey = String(msg.pcId || currentPcId || ((typeof location !== 'undefined' && location && location.host) ? location.host.toLowerCase() : 'local'));
+        const _parts = (typeof _getPcUrlParts === 'function') ? _getPcUrlParts() : null;
+        const _addrHost = (_parts && _parts.host) ? String(_parts.host).toLowerCase() : ((typeof location !== 'undefined' && location && location.host) ? location.host.toLowerCase() : 'local');
+        const pcKey = String(msg.pcId || currentPcId || _addrHost);
         const incomingVer = Number(msg.pushVersion) || 0;
         const prevMap = _readPcPushVerMap();
         const prevVer = Number(prevMap[pcKey] || 0);
@@ -4262,7 +4267,7 @@
 
                 // Ultra-low-overhead 5-byte binary ping (keeps mobile Wi-Fi awake + detects half-open sockets)
                 clearInterval(pingInterval);
-                if (typeof announceMirrorRole === 'function') announceMirrorRole();
+                if (typeof announceMirrorRole === 'function') announceMirrorRole(true);
                 if (typeof isMirrorTabActive === 'function' && isMirrorTabActive()) {
                     if (typeof activateMirrorSubscription === 'function') activateMirrorSubscription();
                     else sendJson({ type: 'mirror_subscribe', enabled: true, binary: true });
@@ -6686,6 +6691,10 @@
                 alpha = Math.max(0.65, Math.min(1.0, alpha));
             }
         }
+        if (!Number.isFinite(st.bufX)) st.bufX = 0;
+        if (!Number.isFinite(st.bufY)) st.bufY = 0;
+        if (!Number.isFinite(st.remX)) st.remX = 0;
+        if (!Number.isFinite(st.remY)) st.remY = 0;
         const poolX = st.bufX + dx * sens;
         const poolY = st.bufY + dy * sens;
         // Never crush deliberate micro-steps below single-pixel threshold, and bypass smoothing at high speed
@@ -6703,6 +6712,8 @@
     }
     function processTrackpadScroll(dx, dy, scrollSens, st) {
         const gain = (Number(scrollSens) || 1.2) * 7.2;
+        if (!Number.isFinite(st.scrollRemY)) st.scrollRemY = 0;
+        if (!Number.isFinite(st.scrollRemX)) st.scrollRemX = 0;
         st.scrollRemY += -dy * gain;
         st.scrollRemX += dx * gain;
         const sy = Math.trunc(st.scrollRemY);
@@ -11442,6 +11453,9 @@
     const btnMirrorHudZout = document.getElementById('btn-mirror-hud-zout');
     const btnMirrorHudLock = document.getElementById('btn-mirror-hud-lock');
     const btnMirrorHudWin = document.getElementById('btn-mirror-hud-win');
+    const btnMirrorHudToggle = document.getElementById('btn-mirror-hud-toggle');
+    let mirrorCamHudExpanded = false;
+    let mirrorCamHudTimer = 0;
 
     const MIRROR_FINGER_MODE_KEY = 'mt_mirror_finger_mode_v2';
     let mirrorFingerMode = (() => {
@@ -11511,14 +11525,21 @@
         return { deviceKind, deviceName };
     }
 
-    function announceMirrorRole() {
+    let mirrorLastAnnouncedKey = '';
+    function announceMirrorRole(force) {
+        if (force) mirrorLastAnnouncedKey = '';
         if (typeof sendJson !== 'function' || !isConnected) return;
         const meta = getMirrorDeviceMeta();
+        const viewing = (typeof isMirrorTabActive === 'function' ? isMirrorTabActive() : false) && mirrorRole !== 'controller';
+        const key = `${mirrorRole}|${viewing ? 1 : 0}|${meta.deviceKind}|${meta.deviceName}`;
+        if (!force && key === mirrorLastAnnouncedKey) return;
+        mirrorLastAnnouncedKey = key;
         sendJson({
             type: 'mirror_role',
             role: mirrorRole,
             deviceName: meta.deviceName,
             deviceKind: meta.deviceKind,
+            viewing,
         });
     }
 
@@ -11956,6 +11977,7 @@
                 sendJson({ type: 'mirror_subscribe', enabled: true, binary: true });
             }
         }
+        if (typeof announceMirrorRole === 'function') announceMirrorRole(false);
     }
 
     function deactivateMirrorSubscription() {
@@ -11966,6 +11988,7 @@
         if (typeof sendJson === 'function' && isConnected) {
             sendJson({ type: 'mirror_subscribe', enabled: false });
         }
+        if (typeof announceMirrorRole === 'function') announceMirrorRole(false);
     }
 
     let mirrorPinnedHwnd = 0;
@@ -12215,6 +12238,7 @@
         const zLbl = Math.abs(z - Math.round(z)) < 0.05 ? `${Math.round(z)}×` : `${z.toFixed(1)}×`;
         if (btnMirrorZoom) btnMirrorZoom.textContent = zLbl;
         if (btnMirrorHudZoom) btnMirrorHudZoom.textContent = zLbl;
+        if (typeof updateMirrorCamHudToggleLabel === 'function') updateMirrorCamHudToggleLabel();
         if (!mirrorStage || !mirrorScroll) return;
 
         const { vw, vh } = getMirrorViewportSize();
@@ -12447,6 +12471,36 @@
         });
     }
 
+    function updateMirrorCamHudToggleLabel() {
+        if (!btnMirrorHudToggle) return;
+        const z = Number(mirrorZoom) || 1.0;
+        const zLbl = Math.abs(z - Math.round(z)) < 0.05 ? `${Math.round(z)}×` : `${z.toFixed(1)}×`;
+        btnMirrorHudToggle.textContent = mirrorCamHudExpanded ? '✕' : ((mirrorCamLocked ? '📌 ' : '') + zLbl);
+    }
+    function setMirrorCamHudExpanded(expanded) {
+        mirrorCamHudExpanded = !!expanded;
+        if (mirrorCamHud) mirrorCamHud.classList.toggle('collapsed', !mirrorCamHudExpanded);
+        if (btnMirrorHudToggle) btnMirrorHudToggle.setAttribute('aria-expanded', mirrorCamHudExpanded ? 'true' : 'false');
+        updateMirrorCamHudToggleLabel();
+        clearTimeout(mirrorCamHudTimer);
+        if (mirrorCamHudExpanded) {
+            mirrorCamHudTimer = setTimeout(() => setMirrorCamHudExpanded(false), 4500);
+        }
+    }
+    function bumpMirrorCamHudAutoHide() {
+        if (!mirrorCamHudExpanded) return;
+        clearTimeout(mirrorCamHudTimer);
+        mirrorCamHudTimer = setTimeout(() => setMirrorCamHudExpanded(false), 4500);
+    }
+    if (btnMirrorHudToggle) {
+        btnMirrorHudToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setMirrorCamHudExpanded(!mirrorCamHudExpanded);
+            haptic(8);
+        });
+        updateMirrorCamHudToggleLabel();
+    }
+
     const onMirrorZoomToggle = () => {
         if (Math.abs(mirrorZoom - 1.0) > 0.08) {
             resetMirrorCamera(1.0);
@@ -12456,15 +12510,17 @@
         haptic(10);
     };
     if (btnMirrorZoom) btnMirrorZoom.addEventListener('click', onMirrorZoomToggle);
-    if (btnMirrorHudZoom) btnMirrorHudZoom.addEventListener('click', onMirrorZoomToggle);
-    if (btnMirrorHudZin) btnMirrorHudZin.addEventListener('click', () => { stepMirrorZoomCentered(mirrorZoom * 1.35); haptic(10); });
-    if (btnMirrorHudZout) btnMirrorHudZout.addEventListener('click', () => { stepMirrorZoomCentered(mirrorZoom / 1.35); haptic(10); });
-    if (btnMirrorHudWin) btnMirrorHudWin.addEventListener('click', openMirrorWindowModal);
+    if (btnMirrorHudZoom) btnMirrorHudZoom.addEventListener('click', () => { onMirrorZoomToggle(); bumpMirrorCamHudAutoHide(); });
+    if (btnMirrorHudZin) btnMirrorHudZin.addEventListener('click', () => { stepMirrorZoomCentered(mirrorZoom * 1.35); bumpMirrorCamHudAutoHide(); haptic(10); });
+    if (btnMirrorHudZout) btnMirrorHudZout.addEventListener('click', () => { stepMirrorZoomCentered(mirrorZoom / 1.35); bumpMirrorCamHudAutoHide(); haptic(10); });
+    if (btnMirrorHudWin) btnMirrorHudWin.addEventListener('click', () => { setMirrorCamHudExpanded(false); openMirrorWindowModal(); });
     if (btnMirrorHudLock) {
         btnMirrorHudLock.addEventListener('click', () => {
             mirrorCamLocked = !mirrorCamLocked;
             btnMirrorHudLock.classList.toggle('active', mirrorCamLocked);
             mirrorCamHud?.classList.toggle('cam-locked', mirrorCamLocked);
+            updateMirrorCamHudToggleLabel();
+            bumpMirrorCamHudAutoHide();
             showConnectionToast(mirrorCamLocked
                 ? '📌 Đã khóa khung hình (chạm nhanh không bị trượt)'
                 : '🔓 Đã mở khóa kéo/zoom khung');
@@ -12556,7 +12612,7 @@
         let mirrorLastTapRx = -1;
         let mirrorLastTapRy = -1;
         let mirrorMouseLastTapAt = 0;
-        const mirrorMouseTpState = { remX: 0, remY: 0, scRemX: 0, scRemY: 0, lastMoveAt: 0 };
+        const mirrorMouseTpState = { remX: 0, remY: 0, bufX: 0, bufY: 0, scrollRemX: 0, scrollRemY: 0, vel: 0, lastMoveAt: 0 };
 
         function cancelSingleMirrorPtr() {
             if (mPtr) {
@@ -12645,6 +12701,7 @@
             if (e.target && e.target.closest && e.target.closest('#mirror-cam-hud, #mirror-display-hud, #btn-mirror-exit-immersive, #mirror-empty')) {
                 return;
             }
+            if (mirrorCamHudExpanded) setMirrorCamHudExpanded(false);
             const pt = getScrollLocalPt(e.clientX, e.clientY);
             mirrorPointers.set(e.pointerId, pt);
             if (mirrorBaseW <= 0 && mirrorNatW > 0 && mirrorNatH > 0) {
@@ -12690,6 +12747,10 @@
             if (mirrorFingerMode === 'mouse') {
                 if (e.cancelable) e.preventDefault();
                 try { mirrorScroll.setPointerCapture(e.pointerId); } catch (_) {}
+                mirrorMouseTpState.bufX = 0;
+                mirrorMouseTpState.bufY = 0;
+                mirrorMouseTpState.vel = 0;
+                mirrorMouseTpState.lastMoveAt = now;
                 const isDoubleDrag = (now - mirrorMouseLastTapAt) <= 280;
                 let holdTimer = 0;
                 if (isDoubleDrag) {
@@ -13087,7 +13148,7 @@
 
     function attachMirrorTrackpad(padEl, scrollStripEl, getSensFn) {
         if (!padEl) return;
-        const tpLocalState = { remX: 0, remY: 0, scRemX: 0, scRemY: 0, lastMoveAt: 0 };
+        const tpLocalState = { remX: 0, remY: 0, bufX: 0, bufY: 0, scrollRemX: 0, scrollRemY: 0, vel: 0, lastMoveAt: 0 };
         const ptrs = new Map();
         let oneStart = null;
         let lastTapLiftAt = 0;
@@ -13107,6 +13168,10 @@
             padEl.classList.add('active-touch');
             const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
             if (ptrs.size === 1) {
+                tpLocalState.bufX = 0;
+                tpLocalState.bufY = 0;
+                tpLocalState.vel = 0;
+                tpLocalState.lastMoveAt = now;
                 oneStart = { x: pt.x, y: pt.y, t: now, moved: false };
                 twoStart = null;
                 if ((now - lastTapLiftAt) <= 280 && typeof sendJson === 'function') {
@@ -13138,7 +13203,7 @@
             rec.y = pt.y;
             const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
             if (ptrs.size === 1 && oneStart) {
-                if (Math.hypot(pt.x - oneStart.sx, pt.y - oneStart.sy) > 6) oneStart.moved = true;
+                if (Math.hypot(pt.x - oneStart.x, pt.y - oneStart.y) > 6) oneStart.moved = true;
                 const dtMs = Math.max(4, now - (tpLocalState.lastMoveAt || now - 16));
                 tpLocalState.lastMoveAt = now;
                 const sens = Math.max(0.4, Math.min(4.0, Number(getSensFn ? getSensFn() : (config.tpSens || 1.5)) || 1.5));
@@ -17195,7 +17260,8 @@
                 const oledCfg = (config && config.tabUiConfig && config.tabUiConfig.iosOledTheme) || 'auto';
                 if (document.body && oledCfg !== 'off') document.body.classList.add('mt-ios-oled');
                 const hdr = document.querySelector('header');
-                if (hdr && !document.getElementById('btn-ios-switch-pc')) {
+                const hasBundleLauncher = (typeof window !== 'undefined' && window.__MT_LOCAL_BUNDLE__) || !!document.getElementById('btn-header-launcher');
+                if (hdr && !hasBundleLauncher && !document.getElementById('btn-ios-switch-pc')) {
                     const swBtn = document.createElement('button');
                     swBtn.id = 'btn-ios-switch-pc';
                     swBtn.type = 'button';

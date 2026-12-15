@@ -3037,6 +3037,33 @@ html.fx-anim-fast .ribbon-btn, html.fx-anim-fast .click-btn, html.fx-anim-fast .
     border-color: rgba(250, 204, 21, 0.65);
     color: #fde047;
 }
+.mirror-cam-hud-tray {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.mirror-cam-hud.collapsed {
+    padding: 2px;
+    gap: 0;
+    opacity: 0.78;
+}
+.mirror-cam-hud.collapsed:active {
+    opacity: 1;
+}
+.mirror-cam-hud.collapsed .mirror-cam-hud-tray {
+    display: none;
+}
+.mirror-hud-btn.mirror-hud-toggle {
+    min-width: 34px;
+    color: #7dd3fc;
+    background: rgba(15, 23, 42, 0.92);
+}
+.mirror-cam-hud:not(.collapsed) .mirror-hud-toggle {
+    min-width: 26px;
+    padding: 0 6px;
+    color: #94a3b8;
+    background: rgba(30, 41, 66, 0.85);
+}
 .mirror-vcursor {
     position: absolute;
     pointer-events: none;
