@@ -132,8 +132,11 @@
   async function pingPc(pc, gen) {
     setStatus(pc.id, "checking", "Đang dò...", null);
     const base = `${pc.proto}://${pc.host}:${pc.port}`;
+    const h = String(pc.host || "").trim().toLowerCase();
+    const isVpn = h.startsWith("100.") || h.endsWith(".ts.net");
+    const timeoutMs = isVpn ? 4500 : 2500;
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tm = ctrl ? setTimeout(() => ctrl.abort(), 1800) : 0;
+    const tm = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
       let resp = await fetch(`${base}/api/ios-ping`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
