@@ -444,7 +444,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 public final class MTNetworkPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MTNetworkPlugin"
     public let jsName = "MTNetwork"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "probe", returnType: CAPPluginReturnPromise)
     ]
 
@@ -487,7 +487,7 @@ public final class MTNetworkPlugin: CAPPlugin, CAPBridgedPlugin {
 public final class MTChannelPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MTChannelPlugin"
     public let jsName = "MTChannel"
-    public let pluginMethods = ["connect", "write", "disconnect"].map {
+    public let pluginMethods: [CAPPluginMethod] = ["connect", "write", "disconnect"].compactMap {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private var task: URLSessionWebSocketTask?

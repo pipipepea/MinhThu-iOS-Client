@@ -11,6 +11,7 @@ window.createPCSession = function ({url, opened, receive, closed, status, allowe
   function finish(socket, event) {
     if (active !== socket) return;
     active = null;
+    window.pcChannel = '';
     clearTimeout(deadline);
     socket.onclose = socket.onerror = socket.onmessage = socket.onopen = null;
     try { socket.close(); } catch {}
@@ -30,6 +31,7 @@ window.createPCSession = function ({url, opened, receive, closed, status, allowe
     socket.onopen = ()=>{
       clearTimeout(deadline);
       attempts = 0;
+      window.pcChannel = socket instanceof NativeSocket ? 'iOS' : 'WebKit';
       opened(socket);
     };
     socket.onmessage = receive;
@@ -50,5 +52,7 @@ window.createPCSession = function ({url, opened, receive, closed, status, allowe
   window.addEventListener('pagehide',pause);
   window.addEventListener('pageshow',resume);
   window.addEventListener('online',resume);
-  return {start,restart(){ pause(); resume(); }};
+  function restart() { pause(); resume(); }
+  window.addEventListener('mt-reconnect',restart);
+  return {start,restart};
 };
