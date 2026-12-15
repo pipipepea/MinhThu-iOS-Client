@@ -5032,6 +5032,9 @@
             if (typeof window.__onGamepadTabChanged === 'function') {
                 window.__onGamepadTabChanged(target === 'tab-gamepad');
             }
+            if (typeof window !== 'undefined' && window.MinhThuStandby && typeof window.MinhThuStandby.setMirrorActive === 'function') {
+                window.MinhThuStandby.setMirrorActive(target === 'tab-mirror');
+            }
             if ((target === 'tab-orbit' || target === 'tab-pro3d') && lastNativeRateAt < 0 && !genericGyro) {
                 requestSensorPermission(true);
             }
@@ -11440,7 +11443,16 @@
     const btnMirrorHudLock = document.getElementById('btn-mirror-hud-lock');
     const btnMirrorHudWin = document.getElementById('btn-mirror-hud-win');
 
-    let mirrorFingerMode = 'tap'; // 'tap' | 'cursor' | 'right' | 'drag'
+    const MIRROR_FINGER_MODE_KEY = 'mt_mirror_finger_mode_v2';
+    let mirrorFingerMode = (() => {
+        try {
+            const v = (typeof localStorage !== 'undefined') ? localStorage.getItem(MIRROR_FINGER_MODE_KEY) : '';
+            return (v === 'touch' || v === 'mouse') ? v : 'mouse';
+        } catch (_) { return 'mouse'; }
+    })(); // 'mouse' (RustDesk trackpad) | 'touch' (direct tap)
+    let mirrorTabManuallyRestored = false;
+    let mirrorAutoOffloaded = false;
+    let mirrorAutoAssignedController = false;
     let mirrorZoom = 1.0;
     let mirrorPanX = 0;
     let mirrorPanY = 0;
@@ -11629,12 +11641,79 @@
             }
         }
 
+        // Smart Phone Auto-Offload when Tablet is displaying Menu PC
+        const meta = getMirrorDeviceMeta();
+        const remoteDisplayActive = (displays.length > 0 && mirrorRole !== 'display' && meta.deviceKind === 'phone');
+        const mirrorTabBtn = document.querySelector('.tab-btn[data-tab="tab-mirror"]');
+        let remotePill = document.getElementById('mt-remote-display-pill');
+
+        if (remoteDisplayActive && !mirrorTabManuallyRestored) {
+            if (!mirrorAutoOffloaded) {
+                mirrorAutoOffloaded = true;
+                if (typeof showConnectionToast === 'function') {
+                    showConnectionToast(`🖥️ ${displays[0].name || 'Tablet'} đang chiếu Menu PC — ĐT tự tắt Menu PC để tập trung điều khiển!`);
+                }
+            }
+            if (mirrorTabBtn) mirrorTabBtn.classList.add('mirror-tab-offloaded');
+            if (mirrorRole !== 'controller') {
+                mirrorAutoAssignedController = true;
+                setMirrorRole('controller', { silent: true });
+            } else {
+                deactivateMirrorSubscription();
+            }
+            if (isMirrorTabActive()) {
+                document.querySelector('.tab-btn[data-tab="tab-trackpad"]')?.click();
+            }
+            if (!remotePill && typeof document !== 'undefined') {
+                const hdr = document.querySelector('body > header');
+                if (hdr) {
+                    remotePill = document.createElement('button');
+                    remotePill.type = 'button';
+                    remotePill.id = 'mt-remote-display-pill';
+                    remotePill.className = 'mt-remote-display-pill';
+                    remotePill.title = 'Tablet đang chiếu Menu PC · Bấm để hiện lại tab Menu PC trên ĐT';
+                    remotePill.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        mirrorTabManuallyRestored = true;
+                        mirrorAutoOffloaded = false;
+                        document.querySelector('.tab-btn[data-tab="tab-mirror"]')?.classList.remove('mirror-tab-offloaded');
+                        if (remotePill) remotePill.style.display = 'none';
+                        if (mirrorAutoAssignedController) {
+                            mirrorAutoAssignedController = false;
+                            setMirrorRole('solo', { silent: true });
+                        }
+                        document.querySelector('.tab-btn[data-tab="tab-mirror"]')?.click();
+                        haptic(12);
+                    });
+                    const stPill = hdr.querySelector('.status-pill');
+                    if (stPill && stPill.nextSibling) hdr.insertBefore(remotePill, stPill.nextSibling);
+                    else hdr.appendChild(remotePill);
+                }
+            }
+            if (remotePill) {
+                remotePill.textContent = `🖥️ ${displays[0].name || 'Tablet'}`;
+                remotePill.style.display = 'inline-flex';
+            }
+        } else {
+            if (!displays.length) {
+                mirrorTabManuallyRestored = false;
+                if (mirrorAutoOffloaded) {
+                    mirrorAutoOffloaded = false;
+                    if (mirrorTabBtn) mirrorTabBtn.classList.remove('mirror-tab-offloaded');
+                }
+                if (mirrorAutoAssignedController && mirrorRole === 'controller') {
+                    mirrorAutoAssignedController = false;
+                    setMirrorRole('solo', { silent: true });
+                }
+            }
+            if (remotePill && !remoteDisplayActive) remotePill.style.display = 'none';
+        }
+
         // Smart 1-tap combo suggestion when a partner device joins while in solo
         const hintEl = document.getElementById('mirror-combo-hint');
         const hintTxtEl = document.getElementById('mirror-combo-hint-txt');
         const acceptBtn = document.getElementById('btn-mirror-combo-accept');
-        if (hintEl && hintTxtEl && acceptBtn && !mirrorHintDismissed && mirrorRole === 'solo') {
-            const meta = getMirrorDeviceMeta();
+        if (hintEl && hintTxtEl && acceptBtn && !mirrorHintDismissed && mirrorRole === 'solo' && !mirrorAutoOffloaded) {
             if (displays.length > 0 && meta.deviceKind === 'phone') {
                 mirrorSuggestedRole = 'controller';
                 hintTxtEl.textContent = `🔗 ${displays[0].name || 'Tablet'} đang làm Màn chiếu — dùng máy này làm Chuột & Phím?`;
@@ -11862,6 +11941,9 @@
     }
 
     function activateMirrorSubscription() {
+        if (typeof window !== 'undefined' && window.MinhThuStandby && typeof window.MinhThuStandby.setMirrorActive === 'function') {
+            window.MinhThuStandby.setMirrorActive(isMirrorTabActive());
+        }
         if (mirrorRole === 'controller') {
             deactivateMirrorSubscription();
             return;
@@ -11877,6 +11959,9 @@
     }
 
     function deactivateMirrorSubscription() {
+        if (typeof window !== 'undefined' && window.MinhThuStandby && typeof window.MinhThuStandby.setMirrorActive === 'function') {
+            window.MinhThuStandby.setMirrorActive(isMirrorTabActive());
+        }
         stopMirrorVideoStream();
         if (typeof sendJson === 'function' && isConnected) {
             sendJson({ type: 'mirror_subscribe', enabled: false });
@@ -12088,6 +12173,26 @@
             const px = rx * mirrorBaseW;
             const py = ry * mirrorBaseH;
             mirrorPcCursorEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${invScale.toFixed(3)})`;
+            // RustDesk zoomed auto-follow: keep PC cursor inside visible viewport when zoomed in
+            if (mirrorZoom > 1.05 && !mirrorCamLocked && mirrorStage && isMirrorTabActive()) {
+                const { vw, vh } = getMirrorViewportSize();
+                const sx = mirrorPanX + px * mirrorZoom;
+                const sy = mirrorPanY + py * mirrorZoom;
+                let nx = mirrorPanX;
+                let ny = mirrorPanY;
+                const mX = vw * 0.14;
+                const mY = vh * 0.14;
+                if (sx < mX) nx += (mX - sx);
+                else if (sx > vw - mX) nx -= (sx - (vw - mX));
+                if (sy < mY) ny += (mY - sy);
+                else if (sy > vh - mY) ny -= (sy - (vh - mY));
+                if (nx !== mirrorPanX || ny !== mirrorPanY) {
+                    const clamped = clampMirrorPan(nx, ny, mirrorZoom, vw, vh, mirrorBaseW, mirrorBaseH);
+                    mirrorPanX = clamped.x;
+                    mirrorPanY = clamped.y;
+                    mirrorStage.style.transform = `translate3d(${mirrorPanX.toFixed(1)}px, ${mirrorPanY.toFixed(1)}px, 0) scale(${mirrorZoom.toFixed(4)})`;
+                }
+            }
         } else {
             mirrorPcCursorEl.style.transform = `translate3d(${(rx * 100).toFixed(2)}%, ${(ry * 100).toFixed(2)}%, 0) scale(${invScale.toFixed(3)})`;
         }
@@ -12299,20 +12404,26 @@
     }
 
     function setMirrorFingerMode(m) {
-        mirrorFingerMode = m;
-        document.getElementById('btn-m-mode-tap')?.classList.toggle('active', m === 'tap');
-        document.getElementById('btn-m-mode-scroll')?.classList.toggle('active', m === 'scroll');
-        document.getElementById('btn-m-mode-cursor')?.classList.toggle('active', m === 'cursor');
-        document.getElementById('btn-m-mode-rmb')?.classList.toggle('active', m === 'right');
-        document.getElementById('btn-m-mode-drag')?.classList.toggle('active', m === 'drag');
-        if (mirrorStage) mirrorStage.classList.toggle('drag-mode', m === 'drag' || m === 'cursor' || m === 'scroll' || mirrorCropActive);
+        mirrorFingerMode = (m === 'touch') ? 'touch' : 'mouse';
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(MIRROR_FINGER_MODE_KEY, mirrorFingerMode);
+        } catch (_) {}
+        document.getElementById('btn-m-mode-mouse')?.classList.toggle('active', mirrorFingerMode === 'mouse');
+        document.getElementById('btn-m-mode-touch')?.classList.toggle('active', mirrorFingerMode === 'touch');
+        if (mirrorStage) mirrorStage.classList.toggle('drag-mode', mirrorFingerMode === 'mouse' || mirrorCropActive);
         updateMirrorVCursorUi();
     }
-    document.getElementById('btn-m-mode-tap')?.addEventListener('click', () => { setMirrorFingerMode('tap'); haptic(10); });
-    document.getElementById('btn-m-mode-scroll')?.addEventListener('click', () => { setMirrorFingerMode('scroll'); haptic(10); });
-    document.getElementById('btn-m-mode-cursor')?.addEventListener('click', () => { setMirrorFingerMode('cursor'); haptic(10); });
-    document.getElementById('btn-m-mode-rmb')?.addEventListener('click', () => { setMirrorFingerMode('right'); haptic(10); });
-    document.getElementById('btn-m-mode-drag')?.addEventListener('click', () => { setMirrorFingerMode('drag'); haptic(10); });
+    document.getElementById('btn-m-mode-mouse')?.addEventListener('click', () => {
+        setMirrorFingerMode('mouse');
+        showConnectionToast('🖱️ Kiểu Chuột RustDesk: Vuốt di chuột · Chạm = Click · Chạm đúp giữ = Kéo · 2 ngón = Cuộn/Phải');
+        haptic(10);
+    });
+    document.getElementById('btn-m-mode-touch')?.addEventListener('click', () => {
+        setMirrorFingerMode('touch');
+        showConnectionToast('👆 Kiểu Chạm thẳng: Chạm đâu bấm đó trên màn hình PC');
+        haptic(10);
+    });
+    setMirrorFingerMode(mirrorFingerMode);
 
     const btnMirrorQuality = document.getElementById('btn-mirror-quality');
     let mirrorSharpIdx = 0;
@@ -12427,8 +12538,9 @@
         haptic(10);
         setTimeout(() => applyMirrorZoom(), 40);
     });
-    document.getElementById('btn-m-shrink')?.addEventListener('click', () => { sendJson({ type: 'mirror_control', op: 'resize', dw: -60, dh: -36 }); haptic(10); });
-    document.getElementById('btn-m-grow')?.addEventListener('click', () => { sendJson({ type: 'mirror_control', op: 'resize', dw: 60, dh: 36 }); haptic(10); });
+    document.getElementById('btn-m-kb-quick')?.addEventListener('click', () => {
+        document.getElementById('btn-mirror-kb-toggle')?.click();
+    });
     document.getElementById('btn-m-enter')?.addEventListener('click', () => { sendKey('enter'); haptic(12); });
     document.getElementById('btn-m-esc')?.addEventListener('click', () => { sendKey('esc'); haptic(12); });
     document.getElementById('btn-m-undo')?.addEventListener('click', () => { sendKey('ctrl+z'); haptic(12); });
@@ -12439,16 +12551,19 @@
         let mDragLast = 0;
         const mirrorPointers = new Map();
         let mirrorMultiActive = false;
-        let mirrorPinchPrev = null; // { span, cx, cy, w, h }
-        let mirrorScrollAccumY = 0;
+        let mirrorPinchPrev = null; // { span, cx, cy, startSpan, startCx, startCy, mode, moved, t, w, h }
         let mirrorLastTapAt = 0;
         let mirrorLastTapRx = -1;
         let mirrorLastTapRy = -1;
+        let mirrorMouseLastTapAt = 0;
+        const mirrorMouseTpState = { remX: 0, remY: 0, scRemX: 0, scRemY: 0, lastMoveAt: 0 };
 
         function cancelSingleMirrorPtr() {
             if (mPtr) {
                 clearTimeout(mPtr.timer);
-                if (mPtr.dragging) {
+                if (mPtr.dragHold) {
+                    sendJson({ type: 'left_up' });
+                } else if (mPtr.dragging) {
                     sendJson({ type: 'mirror_action', action: 'drag_end', rx: mPtr.rx, ry: mPtr.ry, rect: mirrorLastRect });
                 }
                 mPtr = null;
@@ -12494,7 +12609,7 @@
 
         function emitMirrorTapAt(rx, ry, ringX, ringY, forceRight) {
             const now = performance.now();
-            let act = (forceRight || mirrorFingerMode === 'right') ? 'right_tap' : 'tap';
+            let act = forceRight ? 'right_tap' : 'tap';
             if (act === 'tap' && (now - mirrorLastTapAt) < 260 && Math.hypot(rx - mirrorLastTapRx, ry - mirrorLastTapRy) < 0.04) {
                 act = 'double_tap';
                 mirrorLastTapAt = 0;
@@ -12510,16 +12625,16 @@
             haptic(act === 'double_tap' ? [12, 22] : 14);
         }
 
-        function getVCursorScreenPos() {
-            const sr = mirrorScroll.getBoundingClientRect ? mirrorScroll.getBoundingClientRect() : { left: 0, top: 0 };
-            return {
-                x: sr.left + mirrorPanX + mirrorVCursor.rx * (mirrorBaseW || 360) * mirrorZoom,
-                y: sr.top + mirrorPanY + mirrorVCursor.ry * (mirrorBaseH || 240) * mirrorZoom,
-            };
+        function spawnCursorRing(isRight) {
+            if (!mirrorLastPcCursor || !mirrorLastPcCursor.visible || !mirrorScroll.getBoundingClientRect) return;
+            const sr = mirrorScroll.getBoundingClientRect();
+            const px = sr.left + mirrorPanX + (Number(mirrorLastPcCursor.rx || 0.5) * (mirrorBaseW || 360) * mirrorZoom);
+            const py = sr.top + mirrorPanY + (Number(mirrorLastPcCursor.ry || 0.5) * (mirrorBaseH || 240) * mirrorZoom);
+            spawnMirrorTapRing(px, py, isRight);
         }
 
         const blockNativeMirrorGesture = (e) => {
-            if (e.target && e.target.closest && e.target.closest('#mirror-cam-hud, #btn-mirror-exit-immersive, #mirror-empty')) return;
+            if (e.target && e.target.closest && e.target.closest('#mirror-cam-hud, #mirror-display-hud, #btn-mirror-exit-immersive, #mirror-empty')) return;
             if (e.cancelable) e.preventDefault();
         };
         mirrorScroll.addEventListener('touchmove', blockNativeMirrorGesture, { passive: false });
@@ -12527,7 +12642,7 @@
         mirrorScroll.addEventListener('gesturechange', blockNativeMirrorGesture, { passive: false });
 
         mirrorScroll.addEventListener('pointerdown', (e) => {
-            if (e.target && e.target.closest && e.target.closest('#mirror-cam-hud, #btn-mirror-exit-immersive, #mirror-empty')) {
+            if (e.target && e.target.closest && e.target.closest('#mirror-cam-hud, #mirror-display-hud, #btn-mirror-exit-immersive, #mirror-empty')) {
                 return;
             }
             const pt = getScrollLocalPt(e.clientX, e.clientY);
@@ -12539,8 +12654,14 @@
             if (mirrorPointers.size >= 2) {
                 mirrorMultiActive = true;
                 cancelSingleMirrorPtr();
-                mirrorScrollAccumY = 0;
-                mirrorPinchPrev = getTwoFingerStats();
+                const st2 = getTwoFingerStats();
+                mirrorPinchPrev = st2 ? {
+                    span: st2.span, cx: st2.cx, cy: st2.cy,
+                    startSpan: st2.span, startCx: st2.cx, startCy: st2.cy,
+                    mode: 'undecided', moved: false,
+                    t: (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+                    w: st2.w, h: st2.h,
+                } : null;
                 if (e.cancelable) e.preventDefault();
                 return;
             }
@@ -12565,38 +12686,43 @@
                 return;
             }
 
-            if (mirrorFingerMode === 'drag') {
-                if (!rel) return;
+            const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+            if (mirrorFingerMode === 'mouse') {
                 if (e.cancelable) e.preventDefault();
                 try { mirrorScroll.setPointerCapture(e.pointerId); } catch (_) {}
-                mPtr = { id: e.pointerId, dragging: true, moved: true, rx: rel.rx, ry: rel.ry };
-                sendJson({ type: 'mirror_action', action: 'drag_start', rx: rel.rx, ry: rel.ry, rect: mirrorLastRect });
-                haptic(14);
+                const isDoubleDrag = (now - mirrorMouseLastTapAt) <= 280;
+                let holdTimer = 0;
+                if (isDoubleDrag) {
+                    mirrorMouseLastTapAt = 0;
+                    sendJson({ type: 'left_down' });
+                    haptic(12);
+                } else {
+                    holdTimer = setTimeout(() => {
+                        if (mPtr && mPtr.id === e.pointerId && !mPtr.moved && !mPtr.dragHold) {
+                            mPtr.longDone = true;
+                            sendJson({ type: 'right_click' });
+                            spawnCursorRing(true);
+                            haptic(16);
+                        }
+                    }, 420);
+                }
+                mPtr = {
+                    id: e.pointerId,
+                    mouseMode: true,
+                    dragHold: isDoubleDrag,
+                    x: e.clientX,
+                    y: e.clientY,
+                    localX: pt.x,
+                    localY: pt.y,
+                    t: now,
+                    moved: false,
+                    longDone: false,
+                    timer: holdTimer,
+                };
                 return;
             }
 
-            if (mirrorFingerMode === 'cursor') {
-                if (e.cancelable) e.preventDefault();
-                const holdTimer = setTimeout(() => {
-                    if (mPtr && mPtr.id === e.pointerId && !mPtr.moved) {
-                        mPtr.longDone = true;
-                        const cp = getVCursorScreenPos();
-                        emitMirrorTapAt(mirrorVCursor.rx, mirrorVCursor.ry, cp.x, cp.y, true);
-                    }
-                }, 440);
-                mPtr = { id: e.pointerId, cursorMode: true, x: e.clientX, y: e.clientY, localX: pt.x, localY: pt.y, moved: false, longDone: false, timer: holdTimer };
-                return;
-            }
-
-            if (mirrorFingerMode === 'scroll') {
-                if (!rel) return;
-                if (e.cancelable) e.preventDefault();
-                try { mirrorScroll.setPointerCapture(e.pointerId); } catch (_) {}
-                mPtr = { id: e.pointerId, scrollMode: true, x: e.clientX, y: e.clientY, localX: pt.x, localY: pt.y, accumY: 0, moved: false, rel };
-                return;
-            }
-
-            // Direct tap / right-tap / free PC drag (at 1x) or pan (when zoomed in)
+            // Direct Touch mode: tap = jump & left click, long press = right click, zoomed drag = pan
             const holdTimer = rel ? setTimeout(() => {
                 if (mPtr && mPtr.id === e.pointerId && !mPtr.moved && mPtr.rel) {
                     mPtr.longDone = true;
@@ -12616,46 +12742,61 @@
                 const cur = getTwoFingerStats();
                 if (!cur) return;
                 if (!mirrorPinchPrev) {
-                    mirrorPinchPrev = cur;
+                    mirrorPinchPrev = { span: cur.span, cx: cur.cx, cy: cur.cy, startSpan: cur.span, startCx: cur.cx, startCy: cur.cy, mode: 'undecided', moved: false, t: performance.now(), w: cur.w, h: cur.h };
                     return;
                 }
-                if (mirrorCamLocked || Math.abs(cur.span - mirrorPinchPrev.span) < 6 && Math.abs(cur.cy - mirrorPinchPrev.cy) > 3.5) {
-                    // 2-finger parallel vertical swipe directly scrolls the PC window smoothly (plus locked-cam scroll)
-                    mirrorScrollAccumY += (cur.cy - mirrorPinchPrev.cy);
-                    if (Math.abs(mirrorScrollAccumY) >= 12) {
-                        const steps = Math.trunc(mirrorScrollAccumY / 12);
-                        mirrorScrollAccumY -= steps * 12;
-                        const target = mirrorFingerMode === 'cursor'
-                            ? mirrorVCursor
-                            : (getRelCoords(e.clientX, e.clientY) || mirrorVCursor);
-                        sendJson({ type: 'mirror_action', action: 'scroll', delta: steps * 120, rx: target.rx, ry: target.ry, rect: mirrorLastRect });
+                if (mirrorPinchPrev.mode === 'undecided') {
+                    const spanDelta = Math.abs(cur.span - mirrorPinchPrev.startSpan);
+                    const moveDist = Math.hypot(cur.cx - mirrorPinchPrev.startCx, cur.cy - mirrorPinchPrev.startCy);
+                    if (spanDelta > 14 && !mirrorCamLocked) {
+                        mirrorPinchPrev.mode = 'pinch';
+                        mirrorPinchPrev.moved = true;
+                    } else if (moveDist > 10) {
+                        mirrorPinchPrev.mode = 'scroll';
+                        mirrorPinchPrev.moved = true;
                     }
-                    mirrorPinchPrev = cur;
+                }
+                if (mirrorPinchPrev.mode === 'scroll') {
+                    const cdx = cur.cx - mirrorPinchPrev.cx;
+                    const cdy = cur.cy - mirrorPinchPrev.cy;
+                    const scSens = Number(config && config.scrollSens) || 1.2;
+                    if (typeof processTrackpadScroll === 'function') {
+                        const { sx, sy } = processTrackpadScroll(cdx, cdy, scSens, mirrorMouseTpState);
+                        if (Math.abs(sy) >= 4) sendBinary(2, 0, sy);
+                        if (Math.abs(sx) >= 6) sendBinary(3, sx, 0);
+                    }
+                    mirrorPinchPrev.span = cur.span;
+                    mirrorPinchPrev.cx = cur.cx;
+                    mirrorPinchPrev.cy = cur.cy;
                     return;
                 }
-                const { vw, vh } = getMirrorViewportSize();
-                const rawScale = cur.span / Math.max(10, mirrorPinchPrev.span);
-                const scaleFactor = Math.max(0.85, Math.min(1.18, rawScale));
-                const oldZoom = mirrorZoom;
-                const nextZoom = Math.max(MIRROR_ZOOM_MIN, Math.min(MIRROR_ZOOM_MAX, oldZoom * scaleFactor));
-                const nextPan = computeMirrorPinchStep(
-                    mirrorPanX, mirrorPanY,
-                    oldZoom, nextZoom,
-                    mirrorPinchPrev.cx, mirrorPinchPrev.cy,
-                    cur.cx, cur.cy,
-                    vw, vh, mirrorBaseW, mirrorBaseH
-                );
-                mirrorZoom = nextZoom;
-                mirrorPanX = nextPan.x;
-                mirrorPanY = nextPan.y;
-                applyMirrorZoom();
-                mirrorPinchPrev = cur;
+                if (mirrorPinchPrev.mode === 'pinch' && !mirrorCamLocked) {
+                    const { vw, vh } = getMirrorViewportSize();
+                    const rawScale = cur.span / Math.max(10, mirrorPinchPrev.span);
+                    const scaleFactor = Math.max(0.85, Math.min(1.18, rawScale));
+                    const oldZoom = mirrorZoom;
+                    const nextZoom = Math.max(MIRROR_ZOOM_MIN, Math.min(MIRROR_ZOOM_MAX, oldZoom * scaleFactor));
+                    const nextPan = computeMirrorPinchStep(
+                        mirrorPanX, mirrorPanY,
+                        oldZoom, nextZoom,
+                        mirrorPinchPrev.cx, mirrorPinchPrev.cy,
+                        cur.cx, cur.cy,
+                        vw, vh, mirrorBaseW, mirrorBaseH
+                    );
+                    mirrorZoom = nextZoom;
+                    mirrorPanX = nextPan.x;
+                    mirrorPanY = nextPan.y;
+                    applyMirrorZoom();
+                }
+                mirrorPinchPrev.span = cur.span;
+                mirrorPinchPrev.cx = cur.cx;
+                mirrorPinchPrev.cy = cur.cy;
                 return;
             }
 
             if (mHandoffPan && mHandoffPan.id === e.pointerId) {
                 if (e.cancelable) e.preventDefault();
-                if (!mirrorCamLocked) {
+                if (!mirrorCamLocked && mirrorZoom > 1.02) {
                     const { vw, vh } = getMirrorViewportSize();
                     const dx = pt.x - mHandoffPan.x;
                     const dy = pt.y - mHandoffPan.y;
@@ -12690,6 +12831,30 @@
                 return;
             }
 
+            if (mPtr.mouseMode) {
+                if (e.cancelable) e.preventDefault();
+                const dx = pt.x - mPtr.localX;
+                const dy = pt.y - mPtr.localY;
+                mPtr.localX = pt.x;
+                mPtr.localY = pt.y;
+                if (!mPtr.moved && Math.hypot(e.clientX - mPtr.x, e.clientY - mPtr.y) > 6) {
+                    mPtr.moved = true;
+                    clearTimeout(mPtr.timer);
+                }
+                if (mPtr.longDone) return;
+                const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+                const dtMs = Math.max(4, now - (mirrorMouseTpState.lastMoveAt || now - 16));
+                mirrorMouseTpState.lastMoveAt = now;
+                const sens = Math.max(0.4, Math.min(4.0, Number((config && config.tpSens) || 1.5)));
+                if (typeof processTrackpadMove === 'function') {
+                    const { ix, iy } = processTrackpadMove(dx, dy, dtMs, sens, mirrorMouseTpState);
+                    if (ix !== 0 || iy !== 0) sendBinary(1, ix, iy);
+                } else {
+                    sendBinary(1, Math.round(dx * sens), Math.round(dy * sens));
+                }
+                return;
+            }
+
             if (mPtr.dragging) {
                 if (e.cancelable) e.preventDefault();
                 const now = performance.now();
@@ -12706,51 +12871,10 @@
 
             if (mPtr.longDone || mirrorMultiActive) return;
 
-            if (mPtr.cursorMode) {
-                if (e.cancelable) e.preventDefault();
-                if (!mPtr.moved && Math.hypot(e.clientX - mPtr.x, e.clientY - mPtr.y) > 6) {
-                    mPtr.moved = true;
-                    clearTimeout(mPtr.timer);
-                }
-                if (mPtr.moved) {
-                    const dx = pt.x - mPtr.localX;
-                    const dy = pt.y - mPtr.localY;
-                    mPtr.localX = pt.x;
-                    mPtr.localY = pt.y;
-                    const sensScale = 1.15;
-                    const effW = Math.max(40, (mirrorBaseW || pt.w) * mirrorZoom);
-                    const effH = Math.max(40, (mirrorBaseH || pt.h) * mirrorZoom);
-                    mirrorVCursor.rx = Math.max(0, Math.min(1, mirrorVCursor.rx + (dx * sensScale) / effW));
-                    mirrorVCursor.ry = Math.max(0, Math.min(1, mirrorVCursor.ry + (dy * sensScale) / effH));
-                    updateMirrorVCursorUi();
-                }
-                return;
-            }
-
-            if (mPtr.scrollMode) {
-                if (e.cancelable) e.preventDefault();
-                const dy = pt.y - mPtr.localY;
-                mPtr.localY = pt.y;
-                if (!mPtr.moved && Math.hypot(e.clientX - mPtr.x, e.clientY - mPtr.y) > 7) {
-                    mPtr.moved = true;
-                }
-                if (mPtr.moved) {
-                    mPtr.accumY += dy;
-                    if (Math.abs(mPtr.accumY) >= 10) {
-                        const steps = Math.trunc(mPtr.accumY / 10);
-                        mPtr.accumY -= steps * 10;
-                        const target = getRelCoords(e.clientX, e.clientY) || mPtr.rel || { rx: 0.5, ry: 0.5 };
-                        sendJson({ type: 'mirror_action', action: 'scroll', delta: steps * 120, rx: target.rx, ry: target.ry, rect: mirrorLastRect });
-                    }
-                }
-                return;
-            }
-
-            // Free 1-finger PC drag at fit zoom (<=1.04) or smooth camera pan when zoomed in (>1.04)
             if (!mPtr.moved && Math.hypot(e.clientX - mPtr.x, e.clientY - mPtr.y) > 8) {
                 mPtr.moved = true;
                 clearTimeout(mPtr.timer);
-                if (mirrorZoom <= 1.04 && mirrorFingerMode === 'tap' && mPtr.rel) {
+                if (mirrorZoom <= 1.04 && mPtr.rel) {
                     mPtr.dragging = true;
                     sendJson({ type: 'mirror_action', action: 'drag_start', rx: mPtr.rel.rx, ry: mPtr.rel.ry, rect: mirrorLastRect });
                     const curRel = getRelCoords(e.clientX, e.clientY);
@@ -12786,20 +12910,31 @@
             else mirrorPointers.clear();
 
             if (mirrorMultiActive) {
+                const pPrev = mirrorPinchPrev;
                 if (mirrorPointers.size === 1) {
-                    mirrorPinchPrev = null;
-                    const rem = mirrorPointers.entries().next().value;
-                    if (rem) {
-                        mHandoffPan = { id: rem[0], x: rem[1].x, y: rem[1].y, w: rem[1].w, h: rem[1].h };
-                        if (!mirrorCamLocked) mirrorScroll.classList.add('panning');
+                    if (pPrev && !pPrev.moved && (performance.now() - pPrev.t) < 280) {
+                        mirrorPinchPrev = { ...pPrev, tapPending: true };
+                    } else {
+                        mirrorPinchPrev = null;
+                        const rem = mirrorPointers.entries().next().value;
+                        if (rem && mirrorZoom > 1.02) {
+                            mHandoffPan = { id: rem[0], x: rem[1].x, y: rem[1].y, w: rem[1].w, h: rem[1].h };
+                            if (!mirrorCamLocked) mirrorScroll.classList.add('panning');
+                        }
                     }
                     return;
                 }
                 if (mirrorPointers.size === 0) {
+                    const fireRmb = !cancelled && pPrev && (pPrev.mode === 'undecided') && !pPrev.moved && (performance.now() - pPrev.t) < 290;
                     mirrorPinchPrev = null;
                     mHandoffPan = null;
                     mirrorMultiActive = false;
                     mirrorScroll.classList.remove('panning');
+                    if (fireRmb) {
+                        sendJson({ type: 'right_click' });
+                        spawnCursorRing(true);
+                        haptic(14);
+                    }
                     return;
                 }
                 if (!hadPtr) return;
@@ -12837,14 +12972,20 @@
                 return;
             }
 
-            if (mPtr.scrollMode) {
-                const fire = !cancelled && !mPtr.moved && mPtr.rel;
-                const rRel = mPtr.rel;
-                const sx = mPtr.x;
-                const sy = mPtr.y;
+            if (mPtr.mouseMode) {
+                const wasDragHold = !!mPtr.dragHold;
+                const wasMoved = !!mPtr.moved;
+                const wasLong = !!mPtr.longDone;
+                const startedAt = mPtr.t;
                 mPtr = null;
-                if (fire && rRel) {
-                    emitMirrorTapAt(rRel.rx, rRel.ry, sx, sy, false);
+                const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+                if (wasDragHold) {
+                    sendJson({ type: 'left_up' });
+                } else if (!cancelled && !wasMoved && !wasLong && (now - startedAt) < 260) {
+                    sendJson({ type: 'left_click' });
+                    mirrorMouseLastTapAt = now;
+                    spawnCursorRing(false);
+                    haptic(10);
                 }
                 return;
             }
@@ -12853,16 +12994,6 @@
                 const rel = getRelCoords(e.clientX, e.clientY) || { rx: mPtr.rx, ry: mPtr.ry };
                 sendJson({ type: 'mirror_action', action: 'drag_end', rx: rel.rx, ry: rel.ry, rect: mirrorLastRect });
                 mPtr = null;
-                return;
-            }
-
-            if (mPtr.cursorMode) {
-                const fire = !cancelled && !mPtr.moved && !mPtr.longDone;
-                mPtr = null;
-                if (fire) {
-                    const cp = getVCursorScreenPos();
-                    emitMirrorTapAt(mirrorVCursor.rx, mirrorVCursor.ry, cp.x, cp.y, false);
-                }
                 return;
             }
 
@@ -13132,6 +13263,9 @@
     wireMirrorMouseBtn(document.getElementById('btn-mmini-lmb'), 'left_down', 'left_up');
     wireMirrorMouseBtn(document.getElementById('btn-mmini-mmb'), 'middle_down', 'middle_up');
     wireMirrorMouseBtn(document.getElementById('btn-mmini-rmb'), 'right_down', 'right_up');
+    wireMirrorMouseBtn(document.getElementById('btn-m-lmb'), 'left_down', 'left_up');
+    wireMirrorMouseBtn(document.getElementById('btn-m-mmb'), 'middle_down', 'middle_up');
+    wireMirrorMouseBtn(document.getElementById('btn-m-rmb'), 'right_down', 'right_up');
 
     // Integrated Keyboard & Shortcut Dock
     const mirrorKbMods = new Set();

@@ -3820,6 +3820,60 @@ html.fx-anim-fast .ribbon-btn, html.fx-anim-fast .click-btn, html.fx-anim-fast .
     flex-shrink: 0;
     margin: 0 2px;
 }
+
+/* v2.9.16: RUSTDESK BOTTOM MOUSE BUTTONS & PHONE AUTO-OFFLOAD PILL */
+.mirror-mbtn-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+}
+.mirror-mbtn-sm {
+    min-width: 30px;
+    height: 32px;
+    padding: 0 7px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(24, 35, 58, 0.86);
+    color: #e2e8f0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.mirror-mbtn-sm.mid {
+    color: #7dd3fc;
+}
+.mirror-mbtn-sm:active,
+.mirror-mbtn-sm.held {
+    transform: scale(0.94);
+    background: linear-gradient(135deg, #0284c7, #0ea5e9);
+    border-color: rgba(125, 211, 252, 0.75);
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.38);
+}
+.tab-btn.mirror-tab-offloaded {
+    display: none !important;
+}
+.mt-remote-display-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+    font-size: 0.65rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.mt-remote-display-pill:active {
+    transform: scale(0.95);
+}
 .tab-cmd-dot {
     width: 7px;
     height: 7px;

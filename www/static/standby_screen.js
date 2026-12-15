@@ -2564,6 +2564,15 @@
 
         let idleTimer = 0;
         let isOpen = false;
+        let mirrorKeepAwakeActive = false;
+        const isMirrorActive = () => {
+            try {
+                const el = typeof document !== "undefined" ? document.getElementById("tab-mirror") : null;
+                return !!(el && el.classList && el.classList.contains("active"));
+            } catch (_) {
+                return false;
+            }
+        };
         const isEmbeddedPreview = (() => {
             try {
                 const qp = typeof window !== "undefined" && window.location ? new URLSearchParams(window.location.search || "") : null;
@@ -2574,7 +2583,7 @@
         })();
 
         function canAutoOpen() {
-            if (isEmbeddedPreview) return false;
+            if (isEmbeddedPreview || isMirrorActive()) return false;
             const cfg = latestState.config || {};
             if (!cfg.enabled || !cfg.idleTimeoutSec || cfg.idleTimeoutSec <= 0) return false;
             const inp = document.getElementById("tp-cad-input-drawer");
@@ -2590,13 +2599,26 @@
 
         function resetIdleTimer() {
             if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
-            if (isOpen || isEmbeddedPreview) return;
+            if (isOpen || isEmbeddedPreview || isMirrorActive()) return;
             const sec = Number((latestState.config && latestState.config.idleTimeoutSec) || 0);
             if (!latestState.config?.enabled || sec <= 0) return;
             idleTimer = setTimeout(() => {
                 if (!isOpen && canAutoOpen()) openOverlay();
                 else resetIdleTimer();
             }, sec * 1000);
+        }
+
+        function setMirrorActive(active) {
+            const on = !!active;
+            mirrorKeepAwakeActive = on;
+            if (on) {
+                if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
+                if (isOpen) closeOverlay();
+                StandbyKeepAwake.start();
+            } else {
+                if (!isOpen) StandbyKeepAwake.stop();
+                resetIdleTimer();
+            }
         }
 
         function openOverlay() {
@@ -2617,7 +2639,7 @@
 
         function closeOverlay() {
             isOpen = false;
-            StandbyKeepAwake.stop();
+            if (!mirrorKeepAwakeActive) StandbyKeepAwake.stop();
             exitAnyFullscreen();
             overlay.classList.add("mt-sb-exiting");
             overlay.setAttribute("aria-hidden", "true");
@@ -2655,13 +2677,15 @@
         });
 
         resetIdleTimer();
-        mobileOverlayCtrl = { open: openOverlay, close: closeOverlay, isOpen: () => isOpen, resetIdleTimer, fetchWeatherStandalone };
+        mobileOverlayCtrl = { open: openOverlay, close: closeOverlay, isOpen: () => isOpen, resetIdleTimer, setMirrorActive, fetchWeatherStandalone };
         try {
             const qpMode = (typeof window !== "undefined" && window.location && typeof URLSearchParams === "function")
                 ? new URLSearchParams(window.location.search || "").get("mode")
                 : "";
             if (qpMode === "standby" && !isEmbeddedPreview) {
                 setTimeout(() => { openOverlay(); }, 120);
+            } else if (isMirrorActive()) {
+                setMirrorActive(true);
             }
         } catch (_) {}
         return mobileOverlayCtrl;
@@ -4019,6 +4043,11 @@
         ESP32_IDLE_NAMES,
         initMobile,
         initStudioTab,
+        setMirrorActive: (active) => {
+            if (mobileOverlayCtrl && typeof mobileOverlayCtrl.setMirrorActive === "function") {
+                mobileOverlayCtrl.setMirrorActive(active);
+            }
+        },
     };
 
     if (typeof document !== "undefined") {

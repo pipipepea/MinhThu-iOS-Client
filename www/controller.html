@@ -961,18 +961,17 @@
                 </div>
 
                 <div class="mirror-bottom-bar" id="mirror-bottom-bar">
-                    <div class="mirror-seg" role="group" aria-label="Chế độ chạm">
-                        <button type="button" class="mirror-mini-btn active" id="btn-m-mode-tap">👆 Chạm·Kéo</button>
-                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-scroll">↕ Cuộn PC</button>
-                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-cursor">🎯 Con trỏ</button>
-                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-rmb">🖱️ Phải</button>
-                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-drag">✋ Kéo giữ</button>
+                    <div class="mirror-seg" role="group" aria-label="Kiểu điều khiển Menu PC">
+                        <button type="button" class="mirror-mini-btn active" id="btn-m-mode-mouse" title="Kiểu Chuột RustDesk: Vuốt di chuột · Chạm = Click · Chạm đúp giữ = Kéo · 2 ngón = Cuộn/Phải">🖱️ Chuột</button>
+                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-touch" title="Kiểu Chạm thẳng: Chạm đâu bấm đó như màn hình cảm ứng">👆 Chạm</button>
                     </div>
-                    <div class="mirror-group" role="group" aria-label="Kích thước khung bắt">
-                        <button type="button" class="mirror-mini-btn compact" id="btn-m-shrink" title="Thu nhỏ vùng bắt quanh chuột">−</button>
-                        <button type="button" class="mirror-mini-btn compact" id="btn-m-grow" title="Mở rộng vùng bắt quanh chuột">+</button>
+                    <div class="mirror-mbtn-bar" role="group" aria-label="Nút chuột trái giữa phải">
+                        <button type="button" class="mirror-mbtn-sm" id="btn-m-lmb" title="Chuột Trái (giữ để kéo)">L</button>
+                        <button type="button" class="mirror-mbtn-sm mid" id="btn-m-mmb" title="Chuột Giữa (giữ để Orbit/Pan CAD)">M</button>
+                        <button type="button" class="mirror-mbtn-sm" id="btn-m-rmb" title="Chuột Phải">R</button>
                     </div>
-                    <div class="mirror-group" role="group" aria-label="Phím tắt nhanh">
+                    <div class="mirror-group" role="group" aria-label="Bàn phím và phím nhanh">
+                        <button type="button" class="mirror-mini-btn compact" id="btn-m-kb-quick" title="Mở / Ẩn bàn phím">⌨️</button>
                         <button type="button" class="mirror-mini-btn tone-ok" id="btn-m-enter" title="Gửi phím Enter">✓</button>
                         <button type="button" class="mirror-mini-btn tone-danger" id="btn-m-esc" title="Gửi phím Esc">✕</button>
                         <button type="button" class="mirror-mini-btn compact" id="btn-m-undo" title="Hoàn tác (Ctrl+Z)">↩</button>
