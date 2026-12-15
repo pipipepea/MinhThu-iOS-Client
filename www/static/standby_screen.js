@@ -975,6 +975,7 @@
             const urls = album.length > 0 ? album : (fallbackSingle ? [fallbackSingle] : []);
             const sig = `${urls.length}:${urls[0] || ""}:${urls[urls.length - 1] || ""}:${cfg.bgAlbumIntervalSec || 12}`;
             const applyLayerSrc = (url) => {
+                if (url) url = window.pcResource(url);
                 if (!bgImgA || !bgImgB) return;
                 if (!url) {
                     bgImgA.hidden = true; bgImgB.hidden = true;

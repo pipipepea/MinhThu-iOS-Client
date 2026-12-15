@@ -410,6 +410,8 @@ public class MTClipboardPlugin: CAPPlugin, CAPBridgedPlugin {
 
 class MTBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(MTNetworkPlugin())
+        bridge?.registerPluginInstance(MTChannelPlugin())
         bridge?.registerPluginInstance(MTMotionPlugin())
         bridge?.registerPluginInstance(MTSpeechPlugin())
         bridge?.registerPluginInstance(MTClipboardPlugin())
@@ -436,4 +438,127 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
+}
+
+@objc(MTNetworkPlugin)
+public final class MTNetworkPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MTNetworkPlugin"
+    public let jsName = "MTNetwork"
+    public let pluginMethods = [
+        CAPPluginMethod(name: "probe", returnType: CAPPluginReturnPromise)
+    ]
+
+    private let client: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.waitsForConnectivity = true
+        config.timeoutIntervalForResource = 12
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        return URLSession(configuration: config)
+    }()
+
+    @objc public func probe(_ call: CAPPluginCall) {
+        guard let raw = call.getString("origin"), let base = URL(string: raw),
+              ["http", "https"].contains(base.scheme ?? ""), base.host != nil,
+              base.user == nil, base.password == nil, base.query == nil,
+              base.path.isEmpty || base.path == "/" else {
+            call.reject("Invalid PC address")
+            return
+        }
+        var request = URLRequest(url: base.appendingPathComponent("api/ios-ping"))
+        request.timeoutInterval = 9
+        request.setValue("MinhThu/3.0 (iOS Mobile)", forHTTPHeaderField: "User-Agent")
+        client.dataTask(with: request) { data, response, error in
+            if let err = error as NSError? {
+                call.resolve(["code": err.code, "message": err.localizedDescription])
+                return
+            }
+            let json = (try? JSONSerialization.jsonObject(with: data ?? Data())) as? [String: Any]
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let valid = json?["ok"] as? Bool == true && json?["app"] as? String == "MinhThu 3D Mouse"
+            call.resolve(["status": status, "valid": valid, "host": json?["host"] as? String ?? ""])
+        }.resume()
+    }
+
+    deinit { client.invalidateAndCancel() }
+}
+
+@objc(MTChannelPlugin)
+public final class MTChannelPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MTChannelPlugin"
+    public let jsName = "MTChannel"
+    public let pluginMethods = ["connect", "write", "disconnect"].map {
+        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
+    }
+    private var task: URLSessionWebSocketTask?
+    private var current = ""
+
+    @objc public func connect(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let raw = call.getString("url"),
+              let url = URL(string: raw), ["ws","wss"].contains(url.scheme ?? ""),
+              url.host != nil, url.path == "/ws", url.user == nil else {
+            call.reject("Invalid socket")
+            return
+        }
+        DispatchQueue.main.async {
+            self.task?.cancel()
+            self.current = id
+            var req = URLRequest(url: url)
+            req.setValue("MinhThu/3.0 (iOS Mobile)", forHTTPHeaderField: "User-Agent")
+            let socket = URLSession.shared.webSocketTask(with: req)
+            socket.maximumMessageSize = 16 * 1024 * 1024
+            self.task = socket
+            socket.resume()
+            self.read(socket, id)
+            call.resolve()
+        }
+    }
+
+    private func read(_ socket: URLSessionWebSocketTask, _ id: String) {
+        socket.receive { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self, self.task === socket else { return }
+                switch result {
+                case .success(.string(let text)):
+                    self.notifyListeners("frame", data: ["id": id, "text": text])
+                case .success(.data(let data)):
+                    self.notifyListeners("frame", data: ["id": id, "binary": data.base64EncodedString()])
+                case .failure(let error):
+                    self.notifyListeners("frame", data: ["id": id, "error": (error as NSError).code])
+                    return
+                default: return
+                }
+                self.read(socket, id)
+            }
+        }
+    }
+
+    @objc public func write(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let socket = self.task, self.current == call.getString("id") else {
+                call.reject("Disconnected")
+                return
+            }
+            let message: URLSessionWebSocketTask.Message
+            if let text = call.getString("text") { message = .string(text) }
+            else if let binary = call.getString("binary"), let data = Data(base64Encoded: binary) {
+                message = .data(data)
+            } else { call.reject("Invalid frame"); return }
+            socket.send(message) { error in
+                if let error = error { call.reject(error.localizedDescription) }
+                else { call.resolve() }
+            }
+        }
+    }
+
+    @objc public func disconnect(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if self.current == call.getString("id") {
+                self.task?.cancel()
+                self.task = nil
+            }
+            call.resolve()
+        }
+    }
+    deinit { task?.cancel() }
 }

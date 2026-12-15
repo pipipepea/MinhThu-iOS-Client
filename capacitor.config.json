@@ -3,13 +3,7 @@
   "appName": "MinhThu Touchpad",
   "webDir": "www",
   "server": {
-    "allowNavigation": ["*"],
     "cleartext": true
-  },
-  "plugins": {
-    "CapacitorHttp": {
-      "enabled": true
-    }
   },
   "ios": {
     "contentInset": "never",

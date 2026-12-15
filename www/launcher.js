@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   "use strict";
 
   const LS_PCS = "mt_ios_pcs_v1";
@@ -37,7 +37,7 @@
     try {
       const raw = localStorage.getItem(LS_PCS);
       const parsed = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(parsed) && parsed.length) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     } catch (_) {}
     return DEFAULT_PCS.slice();
   }
@@ -63,133 +63,24 @@
       .replace(/"/g, "&quot;");
   }
 
-  function iconForPc(pc) {
-    const h = String(pc?.host || "");
-    if (h.startsWith("172.20.10.")) return "🔌";
-    if (h.startsWith("100.")) return "🌐";
-    return "📶";
+  const net = window.MTNetwork;
+  function normalizeTarget(host,port,proto) {
+    try { return net.parse(host,port,proto); } catch { return {}; }
   }
 
-  function normalizeTarget(rawHost, rawPort, fallbackProto) {
-    let s = String(rawHost || "").trim();
-    let proto = fallbackProto === "https" ? "https" : "http";
-    let port = Number(rawPort) || (proto === "https" ? 8443 : 8444);
-
-    if (/^https?:\/\//i.test(s)) {
-      try {
-        const u = new URL(s);
-        proto = u.protocol === "https:" ? "https" : "http";
-        s = u.hostname;
-        if (u.port) port = Number(u.port);
-      } catch (_) {}
-    } else {
-      s = s.replace(/\/.*$/, "");
-      if (s.includes(":")) {
-        const [h, p] = s.split(":", 2);
-        s = h.trim();
-        if (Number(p) > 0) port = Number(p);
-      }
-    }
-    return { proto, host: s, port: Math.max(1, Math.min(65535, port)) };
-  }
-
-  function buildAppUrl(pc) {
-    const origin = `${pc.proto}://${pc.host}:${pc.port}`;
-    const host = String(pc.host || "").trim().toLowerCase();
-    const octets = host.split(".").map(Number);
-    const isTailnet = host.endsWith(".ts.net") || (octets.length === 4 && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127);
-    // Use pre-bundled local controller.html inside native iOS shell (~0.2s boot, 0 PC static file load)
-    if (plugins) {
-      // For Tailscale, load the controller from the PC itself. This gives iOS WebKit
-      // a same-origin page for HTTP APIs and WebSocket instead of cross-origin calls
-      // from the local Capacitor bundle, which fail on some iOS VPN configurations.
-      if (isTailnet) return `${origin}/?mt_ios_app=1`;
-      return `controller.html?pc=${encodeURIComponent(origin)}&name=${encodeURIComponent(pc.name || "")}`;
-    }
-    return `${origin}/?mt_ios_app=1`;
-  }
-
-  function computeWaveDurationSec(ms) {
-    if (!Number.isFinite(ms) || ms <= 0) return 3.8;
-    // Lower ping -> faster lively wave (5ms -> ~0.88s, 40ms -> ~2.0s, 130ms -> ~4.8s)
-    return Math.max(0.75, Math.min(4.8, 0.72 + ms * 0.032));
-  }
-
-  function setStatus(id, mode, label, pingMs = null) {
-    const tile = document.querySelector(`[data-pc-id="${id}"]`);
-    const lbl = document.querySelector(`[data-status-id="${id}"]`);
-    const pingEl = document.querySelector(`[data-ping-id="${id}"]`);
-    if (tile) {
-      tile.classList.remove("online", "checking", "offline");
-      if (mode) tile.classList.add(mode);
-      if (mode === "online" && Number.isFinite(pingMs)) {
-        tile.style.setProperty("--wave-dur", `${computeWaveDurationSec(pingMs).toFixed(2)}s`);
-      } else if (mode === "checking") {
-        tile.style.setProperty("--wave-dur", "3.4s");
-      } else {
-        tile.style.removeProperty("--wave-dur");
-      }
-    }
-    if (lbl) lbl.textContent = label;
-    if (pingEl) {
-      pingEl.textContent = (mode === "online" && Number.isFinite(pingMs)) ? `${pingMs}ms` : (mode === "checking" ? "..." : "--");
-    }
-  }
-
-  async function pingPc(pc, gen) {
-    setStatus(pc.id, "checking", "Đang dò...", null);
-    const base = `${pc.proto}://${pc.host}:${pc.port}`;
-    const h = String(pc.host || "").trim().toLowerCase();
-    const isVpn = h.startsWith("100.") || h.endsWith(".ts.net");
-    const timeoutMs = isVpn ? 4500 : 2500;
-    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tm = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
-    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
-    const nativeHttp = plugins?.CapacitorHttp;
-    const request = async (url) => {
-      // Call Capacitor's native HTTP plugin directly for the iOS launcher. This avoids
-      // WKWebView fetch/CORS differences when reaching a peer over the Tailscale VPN.
-      if (nativeHttp && typeof nativeHttp.get === "function") {
-        const result = await nativeHttp.get({
-          url,
-          headers: { "Cache-Control": "no-cache" },
-          connectTimeout: timeoutMs,
-          readTimeout: timeoutMs,
-        });
-        return { ok: Number(result?.status) >= 200 && Number(result?.status) < 300, status: Number(result?.status) || 0 };
-      }
-      return fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
-    };
-    let failureLabel = "Chưa thấy";
-    try {
-      let resp = await request(`${base}/api/ios-ping`);
-      if (!resp.ok && resp.status === 404) {
-        resp = await request(`${base}/api/apps/registry`);
-      }
-      if (gen !== pingGeneration) return false;
-      const elapsed = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0));
-      if (resp.ok) {
-        setStatus(pc.id, "online", "Sẵn sàng", elapsed);
-        return true;
-      }
-      failureLabel = resp.status ? `HTTP ${resp.status}` : "Phản hồi lỗi";
-    } catch (err) {
-      failureLabel = err?.name === "AbortError" ? "Hết thời gian" : "Lỗi mạng";
-      console.warn("PC probe failed", { url: `${base}/api/ios-ping`, name: err?.name, message: err?.message });
-    }
-    finally {
-      if (tm) clearTimeout(tm);
-    }
-    if (gen === pingGeneration) setStatus(pc.id, "offline", failureLabel, null);
-    return false;
+  function cancelAuto() {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    document.getElementById('auto-banner').hidden = true;
   }
 
   function connectToPc(pc) {
-    try { localStorage.setItem(LS_LAST_ID, pc.id); } catch (_) {}
-    if (plugins?.Haptics?.impact) {
-      Promise.resolve(plugins.Haptics.impact({ style: "LIGHT" })).catch(() => {});
-    }
-    window.location.href = buildAppUrl(pc);
+    cancelAuto();
+    try {
+      const {origin} = net.parse(pc.host,pc.port,pc.proto);
+      const params = new URLSearchParams({pc:origin,name:pc.name,id:pc.id});
+      location.assign('controller.html?' + params);
+    } catch { showToast('Địa chỉ không hợp lệ. Chọn Sửa để cập nhật.'); }
   }
 
   function openPcModal(editPc = null) {
@@ -244,26 +135,21 @@
     if (vid) vid.srcObject = null;
   }
 
-  function handleQrPayload(rawValue) {
-    const parsed = normalizeTarget(rawValue, 8444, "http");
-    if (!parsed.host) {
-      showToast("Không nhận ra địa chỉ IP trong mã QR.");
-      return false;
-    }
-    const port = parsed.port === 8443 ? 8444 : parsed.port;
-    const proto = parsed.port === 8443 ? "http" : parsed.proto;
-    let item = pcs.find((p) => p.host === parsed.host && Number(p.port) === port && p.proto === proto);
-    if (!item) {
-      item = { id: `pc_${Date.now()}`, name: `PC (${parsed.host})`, proto, host: parsed.host, port };
-      pcs.unshift(item);
-      savePcs();
-      renderPcs();
-    }
-    stopQrScanner();
-    const qrModal = document.getElementById("modal-qr-scan");
-    if (qrModal) qrModal.hidden = true;
-    connectToPc(item);
-    return true;
+  function handleQrPayload(raw) {
+    try {
+      const target = net.parse(raw);
+      const token = /^https?:/.test(raw) && new URL(raw).searchParams.get('token');
+      if (token) localStorage.setItem(net.tokenKey(target.origin),token);
+      let item = pcs.find(p=>normalizeTarget(p.host,p.port,p.proto).origin===target.origin);
+      if (!item) {
+        item = {...target,id:'pc_'+Date.now(),name:target.host};
+        pcs.unshift(item);
+        savePcs();
+      }
+      closeQrModal();
+      connectToPc(item);
+      return true;
+    } catch { showToast('Không đọc được địa chỉ PC'); return false; }
   }
 
   async function openQrModal() {
@@ -313,90 +199,44 @@
     if (modal) modal.hidden = true;
   }
 
+  const cards = new Map();
   function renderPcs() {
-    const list = document.getElementById("pc-list");
-    if (!list) return;
-
-    list.innerHTML = pcs.map((pc) => `
-      <div class="pc-tile" data-pc-id="${esc(pc.id)}" role="button" tabindex="0">
-        <div class="pc-tile-top">
-          <div class="pc-icon-badge">${iconForPc(pc)}</div>
-          <span class="pc-ping-pill" data-ping-id="${esc(pc.id)}">--</span>
-        </div>
-        <div class="pc-tile-bottom">
-          <div class="pc-name">${esc(pc.name)}</div>
-          <div class="pc-status-label" data-status-id="${esc(pc.id)}">Đang dò...</div>
-        </div>
-        <div class="tile-wave-wrap" aria-hidden="true">
-          <svg class="tile-wave-svg" viewBox="0 0 240 24" preserveAspectRatio="none">
-            <path d="M0,14 Q15,4 30,14 T60,14 T90,14 T120,14 T150,14 T180,14 T210,14 T240,14 L240,24 L0,24 Z" fill="rgba(255,255,255,0.12)" />
-            <path d="M0,14 Q15,4 30,14 T60,14 T90,14 T120,14 T150,14 T180,14 T210,14 T240,14" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" />
-          </svg>
-          <svg class="tile-wave-flat" viewBox="0 0 120 24" preserveAspectRatio="none">
-            <line x1="0" y1="16" x2="120" y2="16" stroke="rgba(148,163,184,0.45)" stroke-width="1.4" />
-          </svg>
-        </div>
-      </div>
-    `).join("");
-
-    list.querySelectorAll(".pc-tile").forEach((tile) => {
-      let pressTimer = 0;
-      let startX = 0;
-      let startY = 0;
-      let suppressTap = false;
-
-      const clearPress = () => {
-        if (pressTimer) {
-          clearTimeout(pressTimer);
-          pressTimer = 0;
-        }
-      };
-
-      tile.addEventListener("pointerdown", (e) => {
-        suppressTap = false;
-        startX = e.clientX || 0;
-        startY = e.clientY || 0;
-        clearPress();
-        pressTimer = setTimeout(() => {
-          pressTimer = 0;
-          suppressTap = true;
-          const id = tile.getAttribute("data-pc-id");
-          const pc = pcs.find((x) => x.id === id);
-          if (pc) {
-            if (plugins?.Haptics?.impact) {
-              Promise.resolve(plugins.Haptics.impact({ style: "MEDIUM" })).catch(() => {});
-            }
-            openPcModal(pc);
-          }
-        }, 1000);
-      });
-
-      tile.addEventListener("pointermove", (e) => {
-        if (!pressTimer) return;
-        const dx = (e.clientX || 0) - startX;
-        const dy = (e.clientY || 0) - startY;
-        if (Math.hypot(dx, dy) > 10) clearPress();
-      });
-
-      tile.addEventListener("pointerup", clearPress);
-      tile.addEventListener("pointercancel", clearPress);
-
-      tile.addEventListener("click", () => {
-        if (suppressTap) {
-          suppressTap = false;
-          return;
-        }
-        const id = tile.getAttribute("data-pc-id");
-        const pc = pcs.find((x) => x.id === id);
-        if (pc) connectToPc(pc);
-      });
-    });
+    const list = document.getElementById('pc-list');
+    list.replaceChildren();
+    cards.clear();
+    for (const pc of pcs) {
+      const target = normalizeTarget(pc.host,pc.port,pc.proto);
+      const card = document.createElement('article');
+      card.innerHTML = '<button class="open"><small>'+esc(target.kind || 'PC')+'</small><strong>'+
+        esc(pc.name)+'</strong><span>'+esc(target.origin || pc.host)+'</span><output aria-live="polite"></output></button>'+
+        '<button class="edit">Sửa</button>';
+      card.querySelector('.open').onclick = ()=>connectToPc(pc);
+      card.querySelector('.edit').onclick = ()=>openPcModal(pc);
+      list.append(card);
+      cards.set(pc.id,card);
+    }
+    if (!pcs.length) list.textContent = 'Nhấn + để thêm máy tính.';
   }
 
-  function pingAll() {
-    pingGeneration += 1;
-    const gen = pingGeneration;
-    pcs.forEach((pc) => { pingPc(pc, gen); });
+  async function pingAll() {
+    const gen = ++pingGeneration;
+    await Promise.all(pcs.map(async pc=>{
+      const card = cards.get(pc.id);
+      const label = card.querySelector('output');
+      const target = normalizeTarget(pc.host,pc.port,pc.proto);
+      card.className = 'pending';
+      label.textContent = 'Đang dò…';
+      let result = target.origin ? await net.probe(target.origin) : {error:'Sai địa chỉ'};
+      if (!result.ok && target.kind==='Tailscale' && gen===pingGeneration) {
+        label.textContent = result.error+' · thử lại…';
+        await new Promise(resolve=>setTimeout(resolve,900));
+        if (gen!==pingGeneration) return;
+        result = await net.probe(target.origin);
+      }
+      if (gen!==pingGeneration) return;
+      card.className = result.ok ? 'ready' : 'failed';
+      label.textContent = result.ok ? result.host+' · '+result.ms+' ms' : result.error;
+    }));
   }
 
   function initCapabilityPills() {
@@ -447,10 +287,10 @@
     if (!autoOn) return;
     let lastId = "";
     try { lastId = localStorage.getItem(LS_LAST_ID) || ""; } catch (_) {}
-    const target = pcs.find((p) => p.id === lastId) || pcs[0];
+    const target = pcs.find((p) => p.id === lastId) ;
     if (!target || !banner || !lbl || !sub) return;
 
-    let left = 2;
+    let left = 5;
     banner.hidden = false;
     lbl.textContent = `Tự mở ${target.name} sau ${left}s...`;
     sub.textContent = "Nhấn Hủy để chọn máy khác";
@@ -459,7 +299,9 @@
       if (left <= 0) {
         clearInterval(autoTimer);
         autoTimer = null;
-        connectToPc(target);
+        cancelAuto();
+        if (cards.get(target.id)?.classList.contains('ready')) connectToPc(target);
+        else showToast('Máy chưa sẵn sàng. Chạm để kết nối thủ công.');
       } else {
         lbl.textContent = `Tự mở ${target.name} sau ${left}s...`;
       }
@@ -653,6 +495,12 @@
     });
   }
 
+  document.addEventListener('pointerdown',cancelAuto,true);
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) pingAll();
+    else cancelAuto();
+  });
+  window.addEventListener('online',pingAll);
   initSplashScreen();
   initCapabilityPills();
   renderPcs();

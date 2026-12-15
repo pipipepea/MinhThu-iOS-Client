@@ -842,56 +842,13 @@
         }
     }
     const _isTouchMobile = (Number(navigator.maxTouchPoints || 0) > 1) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    const authKey = MTNetwork.tokenKey(window.__MT_PC_ORIGIN__);
     function _getSavedPhoneToken() {
-        try {
-            if (typeof URLSearchParams === 'function' && location && location.search) {
-                const qp = new URLSearchParams(location.search);
-                const qTok = (qp.get('token') || '').trim();
-                if (qTok) {
-                    try { localStorage.setItem('minhthu_phone_token', qTok); } catch (_) {}
-                    try {
-                        qp.delete('token');
-                        if (window.history && typeof window.history.replaceState === 'function') {
-                            const qStr = qp.toString();
-                            window.history.replaceState({}, '', location.pathname + (qStr ? `?${qStr}` : '') + (location.hash || ''));
-                        }
-                    } catch (_) {}
-                    return qTok;
-                }
-            }
-        } catch (_) {}
-        try { return (localStorage.getItem('minhthu_phone_token') || '').trim(); } catch (_) { return ''; }
+        try { return localStorage.getItem(authKey) || ''; } catch { return ''; }
     }
-    function _getPcOrigin() {
-        try {
-            if (typeof window !== 'undefined' && typeof window.__MT_PC_ORIGIN__ === 'string' && window.__MT_PC_ORIGIN__) {
-                return window.__MT_PC_ORIGIN__.replace(/\/+$/, '');
-            }
-            // The iOS launcher opens this bundled page locally and passes the selected
-            // PC as ?pc=<origin>. Fall back to that value if local-bridge.js did not run.
-            if (typeof location !== 'undefined' && location.search) {
-                const selectedPc = new URLSearchParams(location.search).get('pc');
-                if (selectedPc) {
-                    const u = new URL(selectedPc);
-                    if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
-                }
-            }
-            if (typeof location !== 'undefined' && location.origin) return location.origin;
-        } catch (_) {}
-        return '';
-    }
+    function _getPcOrigin() { return window.__MT_PC_ORIGIN__; }
     function _getPcUrlParts() {
-        const org = _getPcOrigin();
-        try {
-            if (org && typeof URL === 'function') {
-                const u = new URL(org);
-                return { protocol: u.protocol, host: u.host, hostname: u.hostname };
-            }
-        } catch (_) {}
-        if (typeof location !== 'undefined') {
-            return { protocol: location.protocol, host: location.host, hostname: location.hostname };
-        }
-        return { protocol: 'http:', host: '127.0.0.1:8444', hostname: '127.0.0.1' };
+        return new URL(_getPcOrigin() || 'capacitor://localhost');
     }
     function _getWsUrl() {
         const params = [];
@@ -917,6 +874,7 @@
               <button id="mt-auth-code-btn" type="button" style="width:100%;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer">🔓 Xác nhận kết nối</button>
             </div>`;
             document.body.appendChild(ov);
+            ov.onclick = e => { if (e.target === ov) ov.style.display = 'none'; };
             const btn = document.getElementById('mt-auth-code-btn');
             const inp = document.getElementById('mt-auth-code-inp');
             const submit = async () => {
@@ -927,10 +885,10 @@
                     const r = await fetch('/api/auth/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
                     const d = await r.json();
                     if (r.ok && d && d.ok && d.token) {
-                        try { localStorage.setItem('minhthu_phone_token', d.token); } catch (_) {}
+                        try { localStorage.setItem(authKey, d.token); } catch (_) {}
                         if (window.__MT_SECURITY__) window.__MT_SECURITY__.authorized = true;
                         ov.style.display = 'none';
-                        connectWebSocket();
+                        controlSession.restart();
                     } else if (errEl) {
                         errEl.textContent = (d && d.error) || 'Mã không đúng.';
                     }
@@ -946,7 +904,7 @@
         const errEl = document.getElementById('mt-auth-code-err');
         if (errEl && errText) errEl.textContent = errText;
     }
-    const WS_URL = _getWsUrl();
+    
     let ws = null;
     let isConnected = false;
     let pingInterval = null;
@@ -4202,20 +4160,7 @@
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
     const pingBadge = document.getElementById('ping-badge');
-    let wsReconnectTimer = null;
-    let wsReconnectAttempts = 0;
     let lastWsActivityAt = 0;
-
-    function scheduleWSReconnect(delayMs) {
-        clearTimeout(wsReconnectTimer);
-        const backoff = [450, 900, 1500, 2500, 4000];
-        const wait = (typeof delayMs === 'number' && delayMs > 0)
-            ? delayMs
-            : backoff[Math.min(wsReconnectAttempts, backoff.length - 1)];
-        wsReconnectAttempts = Math.min(wsReconnectAttempts + 1, backoff.length);
-        wsReconnectTimer = setTimeout(connectWS, wait);
-    }
-
     const IS_STUDIO_PREVIEW = (() => {
         try { return new URLSearchParams(window.location.search || '').get('preview') === '1'; } catch (_) { return false; }
     })();
@@ -4225,40 +4170,22 @@
             const p = _getPcUrlParts();
             const h = String(p.hostname || '');
             if (h.startsWith('172.20.10.')) return 'USB';
-            if (h.startsWith('100.')) return 'VPN';
+            if (h.startsWith('100.') || h.endsWith('.ts.net')) return 'VPN';
             if (h === '127.0.0.1' || h === 'localhost') return 'PC';
         } catch (_) {}
         return 'LAN';
     }
 
-    function connectWS() {
-        if (typeof window !== 'undefined' && window.__MT_OFFLINE_STANDBY__) return;
-        if (IS_STUDIO_PREVIEW) {
-            isConnected = true;
-            if (statusDot) {
-                statusDot.classList.add('connected');
-                try { statusDot.closest?.('.status-pill')?.classList.add('is-connected'); } catch (_) {}
-            }
-            if (statusText) statusText.textContent = 'LIVE';
-            if (pingBadge) pingBadge.textContent = 'LIVE';
-            return;
-        }
-        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-        const secBoot = (typeof window !== 'undefined' && window.__MT_SECURITY__) ? window.__MT_SECURITY__ : null;
-        if (secBoot && secBoot.requirePhoneToken && !secBoot.authorized && !_getSavedPhoneToken()) {
-            _showPhoneAuthModal('');
-            return;
-        }
-        clearTimeout(wsReconnectTimer);
-        let openedThisTry = false;
-        try {
-            ws = new WebSocket(_getWsUrl());
-            ws.binaryType = 'arraybuffer';
-
-            ws.onopen = () => {
-                openedThisTry = true;
-                clearTimeout(wsReconnectTimer);
-                wsReconnectAttempts = 0;
+    const controlSession = createPCSession({
+        url: _getWsUrl,
+        allowed: () => !window.__MT_OFFLINE_STANDBY__ && !IS_STUDIO_PREVIEW,
+        status(label) {
+            statusText.textContent = label;
+            window.pcStatus?.(label, () => controlSession.restart(), () => _showPhoneAuthModal(''));
+        },
+        opened(socket) {
+                ws = socket;
+                window.pcStatus?.('open');
                 lastWsActivityAt = performance.now();
                 sixPending=false;
                 isConnected = true;
@@ -4285,15 +4212,14 @@
                 pingInterval = setInterval(() => {
                     if (!document.hidden && ws && ws.readyState === WebSocket.OPEN) {
                         if (lastWsActivityAt > 0 && (performance.now() - lastWsActivityAt) > 12000) {
-                            try { ws.close(); } catch (_) {}
+                            controlSession.restart();
                             return;
                         }
                         sendBinaryPing();
                     }
                 }, 300);
-            };
-
-            ws.onmessage = (event) => {
+        },
+        receive(event) {
                 lastWsActivityAt = performance.now();
                 if (event.data instanceof ArrayBuffer) {
                     if (event.data.byteLength === 5) {
@@ -4491,9 +4417,12 @@
                         }
                     } catch (_) {}
                 }
-            };
-
-            ws.onclose = (ev) => {
+        },
+        closed(ev) {
+                ws = null;
+                clearTimeout(_pendingMove.timer);
+                _pendingMove.dx = _pendingMove.dy = _pendingMove.timer = 0;
+                if (mirrorVideoWs) stopMirrorVideoStream();
                 isConnected = false;
                 if (typeof releaseTpCadHold === 'function') releaseTpCadHold(true);
                 statusDot.classList.remove('connected');
@@ -4502,24 +4431,13 @@
                 pingBadge.textContent = '--ms';
                 clearInterval(pingInterval);
                 if (ev && ev.code === 4003) {
-                    try { localStorage.removeItem('minhthu_phone_token'); } catch (_) {}
+                    try { localStorage.removeItem(authKey); } catch (_) {}
                     if (window.__MT_SECURITY__) window.__MT_SECURITY__.authorized = false;
                     _showPhoneAuthModal('Mã kết nối đã được đổi mới — nhập mã mới hoặc quét lại QR.');
                     return;
                 }
-                if (!openedThisTry && window.__MT_SECURITY__ && window.__MT_SECURITY__.requirePhoneToken) {
-                    _showPhoneAuthModal('Token chưa hợp lệ — hãy nhập mã 6 số hoặc quét lại mã QR.');
-                }
-                scheduleWSReconnect();
-            };
-
-            ws.onerror = () => {
-                try { ws.close(); } catch (_) {}
-            };
-        } catch (err) {
-            scheduleWSReconnect();
         }
-    }
+    });
 
     function sendJson(obj) {
         if (obj && obj.type && obj.type !== 'key_down' && obj.type !== 'key_up' && obj.type !== 'ping') {
@@ -10357,31 +10275,7 @@
     });
     applyOrbitLayout();
     applyProfile('general');
-    connectWS();
-    ['visibilitychange', 'pageshow', 'online'].forEach((evt) => {
-        window.addEventListener(evt, () => {
-            if (document.hidden) {
-                if (ws && ws.readyState === WebSocket.OPEN && typeof isMirrorTabActive === 'function' && isMirrorTabActive()) {
-                    if (typeof deactivateMirrorSubscription === 'function') deactivateMirrorSubscription();
-                    else sendJson({ type: 'mirror_subscribe', enabled: false });
-                }
-                return;
-            }
-            wsReconnectAttempts = 0;
-            if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-                connectWS();
-            } else if (ws.readyState === WebSocket.OPEN) {
-                lastWsActivityAt = performance.now();
-                sendBinaryPing();
-                sendJson({ type: 'get_active_app' });
-                if (typeof reportDeviceViewport === 'function') reportDeviceViewport();
-                if (typeof isMirrorTabActive === 'function' && isMirrorTabActive()) {
-                    if (typeof activateMirrorSubscription === 'function') activateMirrorSubscription();
-                    else sendJson({ type: 'mirror_subscribe', enabled: true, binary: true });
-                }
-            }
-        });
-    });
+    controlSession.start();
     if (!needsExplicitMotionGrant) {
         requestSensorPermission(true);
     }
@@ -10654,7 +10548,7 @@
             if (f.isImage && f.downloadUrl) {
                 const viewA = document.createElement('a');
                 viewA.className = 'transfer-mini-btn';
-                viewA.href = f.downloadUrl + (f.downloadUrl.includes('?') ? '&' : '?') + 'inline=1';
+                viewA.href = pcResource(f.downloadUrl) + (f.downloadUrl.includes('?') ? '&' : '?') + 'inline=1';
                 viewA.target = '_blank';
                 viewA.rel = 'noopener noreferrer';
                 viewA.textContent = '👁 Xem';
@@ -10662,7 +10556,7 @@
             }
             const dl = document.createElement('a');
             dl.className = 'transfer-dl-btn';
-            dl.href = f.downloadUrl || '#';
+            dl.href = pcResource(f.downloadUrl) || '#';
             dl.download = f.name || '';
             dl.textContent = '⬇️ Tải';
             dl.addEventListener('click', () => haptic(12));
@@ -10866,7 +10760,7 @@
                         if (f.isImage) {
                             const vw = document.createElement('a');
                             vw.className = 'transfer-mini-btn';
-                            vw.href = f.downloadUrl + (f.downloadUrl.includes('?') ? '&' : '?') + 'inline=1';
+                            vw.href = pcResource(f.downloadUrl) + (f.downloadUrl.includes('?') ? '&' : '?') + 'inline=1';
                             vw.target = '_blank';
                             vw.rel = 'noopener noreferrer';
                             vw.textContent = '👁 Xem';
@@ -10874,7 +10768,7 @@
                         }
                         const dlA = document.createElement('a');
                         dlA.className = 'transfer-dl-btn';
-                        dlA.href = f.downloadUrl;
+                        dlA.href = pcResource(f.downloadUrl);
                         dlA.setAttribute('download', f.name || 'file');
                         dlA.textContent = '⬇️ Tải';
                         dlA.addEventListener('click', () => haptic(12));
@@ -17089,7 +16983,7 @@
     function _getClipAuthHeaders(extra = {}) {
         const headers = Object.assign({}, extra);
         try {
-            const tok = localStorage.getItem('minhthu_phone_token');
+            const tok = localStorage.getItem(authKey);
             if (tok) headers['X-MinhThu-Token'] = tok;
         } catch (_) {}
         return headers;

@@ -788,3 +788,20 @@ h2 {
   font-weight: 700;
   white-space: nowrap;
 }
+[hidden]{display:none!important}
+body{background:radial-gradient(ellipse at 50% -20%,#122536,#03080c 65%)}
+.shell{max-width:960px;width:100%;margin:auto}
+#pc-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;padding:5px;align-content:start}
+#pc-list article{position:relative;border:1px solid #304150;border-radius:22px;background:#101b26;overflow:hidden}
+#pc-list button{color:#edf6ff;border:none;background:transparent;font:inherit;cursor:pointer}
+#pc-list .open{width:100%;padding:22px 18px;display:grid;text-align:left;gap:6px;overflow-wrap:anywhere}
+#pc-list small{color:#8fd5ff;font-weight:700;letter-spacing:.06em}
+#pc-list strong{margin-top:19px;font-size:1.18rem}
+#pc-list span{font-size:.84rem;color:#b3c5d5}
+#pc-list output{margin-top:10px;font-size:.86rem;color:#abc2d4}
+#pc-list .edit{position:absolute;right:7px;top:7px;padding:12px;color:#a7cde6}
+#pc-list .ready{border-color:#2a8875;background:linear-gradient(130deg,#113631,#0a1e22)}
+#pc-list .ready output{color:#69e3bb}
+#pc-list .failed output{color:#ffb89b}
+#pc-list button:active{background:#ffffff12}
+@media(max-height:480px){.hdr-hint,.cap-pills{display:none!important} #pc-list strong{margin-top:4px} #pc-list .open{padding:12px}}
