@@ -139,7 +139,7 @@ public class MTSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
         } catch {
             call.reject("Không mở được phiên âm thanh iOS: \(error.localizedDescription)")
@@ -150,16 +150,13 @@ public class MTSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         req.shouldReportPartialResults = true
         recognitionRequest = req
 
-        let inputNode = audioEngine.inputNode
-        let recordingFormat = inputNode.outputFormat(forBus: 0)
-        guard recordingFormat.sampleRate > 0 && recordingFormat.channelCount > 0 else {
-            cleanupSession(cancelTask: true)
-            call.reject("Không lấy được luồng Micro phần cứng iPhone.")
-            return
+        if audioEngine.isRunning {
+            audioEngine.stop()
         }
-
+        audioEngine.reset()
+        let inputNode = audioEngine.inputNode
         inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { [weak req] buffer, _ in
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak req] buffer, _ in
             req?.append(buffer)
         }
 
@@ -215,8 +212,13 @@ public class MTSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc public func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            self.finishNormally()
-            call.resolve(["ok": true])
+            let snap = self.lastTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !self.isListening && !self.hasDeliveredFinal {
+                self.deliverFinalAndCleanup()
+            } else {
+                self.finishNormally()
+            }
+            call.resolve(["ok": true, "text": snap])
         }
     }
 

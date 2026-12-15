@@ -94,7 +94,12 @@
   }
 
   function buildAppUrl(pc) {
-    return `${pc.proto}://${pc.host}:${pc.port}/?mt_ios_app=1`;
+    const origin = `${pc.proto}://${pc.host}:${pc.port}`;
+    // Use pre-bundled local controller.html inside native iOS shell (~0.2s boot, 0 PC static file load)
+    if (plugins) {
+      return `controller.html?pc=${encodeURIComponent(origin)}&name=${encodeURIComponent(pc.name || "")}`;
+    }
+    return `${origin}/?mt_ios_app=1`;
   }
 
   function computeWaveDurationSec(ms) {
@@ -519,6 +524,9 @@
     document.getElementById("btn-refresh-all")?.addEventListener("click", () => {
       pingAll();
       showToast("Đang dò lại danh sách PC...");
+    });
+    document.getElementById("btn-open-standby-offline")?.addEventListener("click", () => {
+      window.location.href = "controller.html?mode=standby";
     });
 
     const diag = document.getElementById("native-diag");
