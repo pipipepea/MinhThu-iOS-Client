@@ -47,25 +47,60 @@
   change.onclick = home.onclick;
   panel.hidden = true;
   document.body.append(panel);
-  let next, checking = false;
+  let next, checking = false, diagSeq = 0;
+  const message = panel.querySelector('p');
+  async function diagnose(seq) {
+    if (seq !== diagSeq || document.hidden || offline) return;
+    if (navigator.onLine === false) {
+      message.textContent = 'Thiết bị đang ngoại tuyến · nối lại Wi‑Fi/4G để tự thử lại.';
+      next = setTimeout(() => diagnose(seq), 5000);
+      return;
+    }
+    if (checking) {
+      next = setTimeout(() => diagnose(seq), 500);
+      return;
+    }
+    checking = true;
+    message.textContent = 'Đang kiểm tra đường mạng tới PC…';
+    const result = await MTNetwork.probe(origin);
+    checking = false;
+    if (seq !== diagSeq) return;
+    message.textContent = result.ok
+      ? 'PC đang phản hồi · đang chờ kênh điều khiển kết nối.'
+      : result.error;
+    next = setTimeout(() => diagnose(seq), result.ok ? 7000 : 10000);
+  }
   window.pcStatus = (state,reconnect,authorize)=>{
     clearTimeout(next);
     if (state==='open') {
+      diagSeq++;
       panel.hidden = true;
       try { localStorage.setItem('mt_ios_last_pc_v1',query.get('id')); } catch {}
       return;
     }
     retry.onclick = reconnect;
     pair.onclick = authorize;
-    const message = panel.querySelector('p');
-    if (checking || !panel.hidden) return;
-    next = setTimeout(async ()=>{
+    const seq = ++diagSeq;
+    if (state === 'Mất mạng') {
       panel.hidden = false;
-      message.textContent = 'Đang kiểm tra kết nối…';
-      checking = true;
-      const result = await MTNetwork.probe(origin);
-      checking = false;
-      message.textContent = result.ok ? 'Đã thấy PC. Đang nối kênh điều khiển…' : result.error;
-    },state==='Thử lại'? 100 : 1800);
+      message.textContent = 'Thiết bị đang ngoại tuyến · nối lại Wi‑Fi/4G để app tự kết nối.';
+      return;
+    }
+    if (!panel.hidden) {
+      next = setTimeout(() => diagnose(seq), state === 'Thử lại' ? 900 : 1800);
+      return;
+    }
+    next = setTimeout(()=>{
+      if (seq !== diagSeq) return;
+      panel.hidden = false;
+      diagnose(seq);
+    },state==='Thử lại'? 900 : 1800);
   };
+  window.addEventListener('online',()=>{
+    if (!panel.hidden) {
+      const seq = ++diagSeq;
+      clearTimeout(next);
+      next = setTimeout(()=>diagnose(seq), 250);
+    }
+  });
 })();

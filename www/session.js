@@ -19,6 +19,11 @@ window.createPCSession = function ({url, opened, receive, closed, status, allowe
   }
   function start() {
     if (active || suspended || document.hidden || !allowed()) return;
+    if (navigator.onLine === false) {
+      suspended = true;
+      status('Mất mạng');
+      return;
+    }
     clearTimeout(retry);
     status('Đang nối');
     let socket;
@@ -44,13 +49,25 @@ window.createPCSession = function ({url, opened, receive, closed, status, allowe
     if (active) finish(active);
   }
   function resume() {
+    if (navigator.onLine === false) {
+      suspended = true;
+      status('Mất mạng');
+      return;
+    }
     suspended = false;
     attempts = 0;
     start();
   }
+  function offline() {
+    suspended = true;
+    clearTimeout(retry);
+    if (active) finish(active);
+    status('Mất mạng');
+  }
   document.addEventListener('visibilitychange',()=>document.hidden ? pause() : resume());
   window.addEventListener('pagehide',pause);
   window.addEventListener('pageshow',resume);
+  window.addEventListener('offline',offline);
   window.addEventListener('online',resume);
   function restart() { pause(); resume(); }
   window.addEventListener('mt-reconnect',restart);

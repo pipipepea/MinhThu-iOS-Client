@@ -11396,6 +11396,17 @@
     let mirrorSourceBuf = null;
     let mirrorVideoQueue = [];
     let mirrorMseUrl = '';
+    let mirrorVideoLastCatchupAt = 0;
+    let mirrorVideoLastTrimAt = 0;
+    const MIRROR_ADAPTIVE_KEY = 'mt_mirror_adaptive_quality_v1';
+    let mirrorAdaptiveEnabled = (() => {
+        try { return localStorage.getItem(MIRROR_ADAPTIVE_KEY) !== '0'; } catch (_) { return true; }
+    })();
+    let mirrorAdaptiveLevel = 0;
+    let mirrorAdaptiveBadTicks = 0;
+    let mirrorAdaptiveGoodTicks = 0;
+    let mirrorAdaptivePendingLevel = null;
+    let mirrorAdaptiveLastChangeAt = 0;
     const MIRROR_ROLE_KEY = 'mt_mirror_role_v1';
     let mirrorRole = (() => {
         try {
@@ -11692,7 +11703,7 @@
     function recordMirrorStats(bytesLen, tag) {
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
         mirrorStatsSamples.push({ t: now, b: Number(bytesLen) || 0 });
-        while (mirrorStatsSamples.length && (now - mirrorStatsSamples[0].t) > 1200) {
+        while (mirrorStatsSamples.length && (now - mirrorStatsSamples[0].t) > 3000) {
             mirrorStatsSamples.shift();
         }
         if (mirrorStatsSamples.length >= 2) {
@@ -11724,6 +11735,125 @@
         }
     }
 
+    const MIRROR_ADAPTIVE_PROFILES = [
+        { fps: 45, maxWidth: 1440, bitrateKbps: 5000 },
+        { fps: 30, maxWidth: 1280, bitrateKbps: 3200 },
+        { fps: 20, maxWidth: 960, bitrateKbps: 2000 },
+        { fps: 15, maxWidth: 800, bitrateKbps: 1200 },
+    ];
+    const btnMirrorAdaptive = document.getElementById('btn-mirror-adaptive');
+    function renderMirrorAdaptiveButton() {
+        if (!btnMirrorAdaptive) return;
+        btnMirrorAdaptive.textContent = mirrorAdaptiveEnabled ? `⚙ Auto ${mirrorAdaptiveLevel + 1}/4` : '⚙ Auto';
+        btnMirrorAdaptive.classList.toggle('active-on', mirrorAdaptiveEnabled);
+        btnMirrorAdaptive.title = mirrorAdaptiveEnabled
+            ? 'Tự cân bằng FPS, độ phân giải và bitrate H.264 theo đường truyền · chạm để tắt'
+            : 'Đang dùng chất lượng thủ công · chạm để bật tự cân bằng H.264';
+        btnMirrorAdaptive.setAttribute('aria-pressed', mirrorAdaptiveEnabled ? 'true' : 'false');
+    }
+    function setMirrorAdaptiveEnabled(enabled, silent = false) {
+        mirrorAdaptiveEnabled = !!enabled;
+        mirrorAdaptiveBadTicks = 0;
+        mirrorAdaptiveGoodTicks = 0;
+        try { localStorage.setItem(MIRROR_ADAPTIVE_KEY, mirrorAdaptiveEnabled ? '1' : '0'); } catch (_) {}
+        renderMirrorAdaptiveButton();
+        if (!silent && typeof showConnectionToast === 'function') {
+            showConnectionToast(mirrorAdaptiveEnabled
+                ? '⚙ Tự cân bằng chất lượng phản chiếu đã bật'
+                : '⚙ Đã tắt tự cân bằng · dùng chất lượng thủ công');
+        }
+    }
+    function syncMirrorAdaptiveConfig(mc) {
+        if (!mc || typeof mc !== 'object') return;
+        if (String(mc.transport || '').toLowerCase() !== 'h264') {
+            if (mirrorAdaptivePendingLevel !== null) {
+                mirrorAdaptivePendingLevel = null;
+                setMirrorAdaptiveEnabled(false, true);
+                if (typeof showConnectionToast === 'function') showConnectionToast('⚠ PC server chưa hỗ trợ tự cân bằng chất lượng');
+            }
+            return;
+        }
+        const serverLevel = Number(mc.adaptiveQualityLevel);
+        if (Number.isInteger(serverLevel) && serverLevel >= 0 && serverLevel < MIRROR_ADAPTIVE_PROFILES.length) {
+            mirrorAdaptiveLevel = serverLevel;
+            if (mirrorAdaptivePendingLevel !== null) mirrorAdaptivePendingLevel = null;
+        } else {
+            const fps = Number(mc.fps || 0);
+            const width = Number(mc.maxWidth || 0);
+            const bitrate = Number(mc.bitrateKbps || 0);
+            if (fps && (fps <= 16 || (width && width <= 800) || (bitrate && bitrate <= 1300))) mirrorAdaptiveLevel = 3;
+            else if (fps && (fps <= 21 || (width && width <= 960) || (bitrate && bitrate <= 2100))) mirrorAdaptiveLevel = 2;
+            else if (fps && (fps <= 31 || (width && width <= 1280) || (bitrate && bitrate <= 3300))) mirrorAdaptiveLevel = 1;
+            else if (fps || width || bitrate) mirrorAdaptiveLevel = 0;
+            if (mirrorAdaptivePendingLevel !== null) {
+                const requested = MIRROR_ADAPTIVE_PROFILES[mirrorAdaptivePendingLevel];
+                const echoed = fps === requested.fps && width === requested.maxWidth && bitrate === requested.bitrateKbps;
+                mirrorAdaptivePendingLevel = null;
+                if (!echoed) {
+                    setMirrorAdaptiveEnabled(false, true);
+                    if (typeof showConnectionToast === 'function') {
+                        showConnectionToast('⚠ Cần cập nhật PC server để bật tự cân bằng chất lượng');
+                    }
+                }
+            }
+        }
+        renderMirrorAdaptiveButton();
+    }
+    function requestMirrorAdaptiveLevel(level) {
+        const nextLevel = Math.max(0, Math.min(MIRROR_ADAPTIVE_PROFILES.length - 1, Number(level) | 0));
+        if (!isConnected || mirrorTransport !== 'h264' || nextLevel === mirrorAdaptiveLevel || mirrorAdaptivePendingLevel !== null) return;
+        mirrorAdaptivePendingLevel = nextLevel;
+        mirrorAdaptiveLastChangeAt = Date.now();
+        mirrorAdaptiveBadTicks = 0;
+        mirrorAdaptiveGoodTicks = 0;
+        sendJson({ type: 'mirror_control', op: 'set_adaptive_quality', level: nextLevel });
+        setTimeout(() => {
+            if (mirrorAdaptivePendingLevel !== nextLevel) return;
+            mirrorAdaptivePendingLevel = null;
+            setMirrorAdaptiveEnabled(false, true);
+            renderMirrorAdaptiveButton();
+            if (typeof showConnectionToast === 'function') {
+                showConnectionToast('⚠ PC server chưa hỗ trợ tự cân bằng · cập nhật server rồi thử lại');
+            }
+        }, 3500);
+    }
+    function runMirrorAdaptiveCheck() {
+        if (!mirrorAdaptiveEnabled || !isConnected || mirrorTransport !== 'h264' || !isMirrorTabActive() || mirrorAdaptivePendingLevel !== null || !mirrorVideo) return;
+        const profile = MIRROR_ADAPTIVE_PROFILES[mirrorAdaptiveLevel] || MIRROR_ADAPTIVE_PROFILES[0];
+        const now = performance.now();
+        let ahead = 0;
+        try {
+            const ranges = mirrorVideo.buffered;
+            if (ranges && ranges.length) ahead = Math.max(0, ranges.end(ranges.length - 1) - mirrorVideo.currentTime);
+        } catch (_) {}
+        const recent = mirrorStatsSamples.filter(sample => now - sample.t <= 2600);
+        const sampleSpan = recent.length > 1 ? (recent[recent.length - 1].t - recent[0].t) / 1000 : 0;
+        const hasRate = sampleSpan >= 1.1;
+        const receivedFps = hasRate ? recent.length / sampleSpan : 0;
+        const slowArrival = hasRate && receivedFps < profile.fps * 0.55;
+        const overloaded = mirrorVideoQueue.length >= 6 || ahead >= 1.2 || slowArrival;
+        const healthy = mirrorVideoQueue.length <= 1 && ahead < 0.48 && (!hasRate || receivedFps >= profile.fps * 0.72);
+        if (overloaded) {
+            mirrorAdaptiveBadTicks++;
+            mirrorAdaptiveGoodTicks = 0;
+        } else if (healthy) {
+            mirrorAdaptiveGoodTicks++;
+            mirrorAdaptiveBadTicks = Math.max(0, mirrorAdaptiveBadTicks - 1);
+        } else {
+            mirrorAdaptiveBadTicks = Math.max(0, mirrorAdaptiveBadTicks - 1);
+            mirrorAdaptiveGoodTicks = 0;
+        }
+        if (Date.now() - mirrorAdaptiveLastChangeAt < 5000) return;
+        if (mirrorAdaptiveBadTicks >= 2 && mirrorAdaptiveLevel < MIRROR_ADAPTIVE_PROFILES.length - 1) {
+            requestMirrorAdaptiveLevel(mirrorAdaptiveLevel + 1);
+            if (typeof showConnectionToast === 'function') showConnectionToast('⚙ Đường truyền/giải mã chậm · đang giảm tải phản chiếu');
+        } else if (mirrorAdaptiveGoodTicks >= 8 && mirrorAdaptiveLevel > 0) {
+            requestMirrorAdaptiveLevel(mirrorAdaptiveLevel - 1);
+            if (typeof showConnectionToast === 'function') showConnectionToast('⚙ Kết nối ổn định · đang tăng lại độ nét');
+        }
+    }
+    renderMirrorAdaptiveButton();
+
     function stopMirrorVideoStream() {
         mirrorVideoQueue = [];
         if (mirrorVideoWs) {
@@ -11738,6 +11868,8 @@
         if (mirrorVideo) {
             try { mirrorVideo.pause(); mirrorVideo.removeAttribute('src'); mirrorVideo.load(); } catch (_) {}
         }
+        mirrorVideoLastCatchupAt = 0;
+        mirrorVideoLastTrimAt = 0;
         if (mirrorMseUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
             try { URL.revokeObjectURL(mirrorMseUrl); } catch (_) {}
             mirrorMseUrl = '';
@@ -11775,8 +11907,19 @@
                 const next = mirrorVideoQueue.shift();
                 try {
                     mirrorSourceBuf.appendBuffer(next);
-                } catch (_) {
-                    mirrorVideoQueue = [];
+                } catch (err) {
+                    if (err && err.name === 'QuotaExceededError' && mirrorVideo && mirrorVideo.buffered && mirrorVideo.buffered.length) {
+                        try {
+                            const start = mirrorVideo.buffered.start(0);
+                            const end = Math.max(start, mirrorVideo.currentTime - 2.5);
+                            if (end > start + 0.25) {
+                                mirrorVideoQueue.unshift(next);
+                                mirrorSourceBuf.remove(start, end);
+                                return;
+                            }
+                        } catch (_) {}
+                    }
+                    mirrorVideoQueue.unshift(next);
                 }
             };
             mse.addEventListener('sourceopen', () => {
@@ -11787,11 +11930,20 @@
                     sb.addEventListener('updateend', () => {
                         try {
                             if (mirrorVideo && mirrorVideo.buffered && mirrorVideo.buffered.length) {
+                                const first = mirrorVideo.buffered.start(0);
                                 const bEnd = mirrorVideo.buffered.end(mirrorVideo.buffered.length - 1);
-                                if (bEnd - mirrorVideo.currentTime > 0.28) {
-                                    mirrorVideo.currentTime = Math.max(0, bEnd - 0.05);
+                                const ahead = bEnd - mirrorVideo.currentTime;
+                                if (mirrorVideo.paused && ahead > 0.18) mirrorVideo.play().catch(() => {});
+                                const now = performance.now();
+                                if (ahead > 1.4 && now - mirrorVideoLastCatchupAt > 4000) {
+                                    mirrorVideoLastCatchupAt = now;
+                                    mirrorVideo.currentTime = Math.max(first, bEnd - 0.32);
                                 }
-                                if (mirrorVideo.paused) mirrorVideo.play().catch(() => {});
+                                if (mirrorVideo.currentTime > 10 && mirrorVideo.currentTime - first > 6 && now - mirrorVideoLastTrimAt > 2000 && !sb.updating) {
+                                    mirrorVideoLastTrimAt = now;
+                                    sb.remove(first, Math.max(first + 0.25, mirrorVideo.currentTime - 3));
+                                    return;
+                                }
                             }
                         } catch (_) {}
                         flushQueue();
@@ -11845,9 +11997,6 @@
                     if (mirrorEmpty) mirrorEmpty.style.display = 'none';
                     document.getElementById('mirror-live-dot')?.classList.add('live');
                     setMirrorActiveSurface('video');
-                    if (mirrorVideoQueue.length > 24) {
-                        mirrorVideoQueue.splice(0, mirrorVideoQueue.length - 8);
-                    }
                     mirrorVideoQueue.push(new Uint8Array(ev.data));
                     flushQueue();
                 }
@@ -11901,6 +12050,7 @@
     function handleMirrorMeta(msg) {
         const mc = msg && msg.mirrorConfig;
         if (mc) {
+            syncMirrorAdaptiveConfig(mc);
             if (mc.mode) mirrorCurrentMode = mc.mode;
             if (mc.monitorIndex !== undefined) mirrorMonitorIndex = Number(mc.monitorIndex);
             const nextTr = (String(mc.transport || 'binary').toLowerCase() === 'h264') ? 'h264' : 'binary';
@@ -12354,6 +12504,7 @@
 
     const btnMirrorQuality = document.getElementById('btn-mirror-quality');
     let mirrorSharpIdx = 0;
+    btnMirrorAdaptive?.addEventListener('click', () => setMirrorAdaptiveEnabled(!mirrorAdaptiveEnabled));
     if (btnMirrorQuality) {
         const sharpPresets = [
             { id: 'ultra60', label: '⚡ 60FPS', transport: 'binary', toast: '⚡ Mức 1 Siêu tốc Binary (60 FPS · ~15-25ms)' },
@@ -12362,6 +12513,7 @@
             { id: 'png', label: '💎 PNG', transport: 'binary', toast: '💎 Siêu Nét PNG (không nén, đọc rõ chữ CAD)' },
         ];
         btnMirrorQuality.addEventListener('click', () => {
+            if (mirrorAdaptiveEnabled) setMirrorAdaptiveEnabled(false, true);
             mirrorSharpIdx = (mirrorSharpIdx + 1) % sharpPresets.length;
             const p = sharpPresets[mirrorSharpIdx];
             btnMirrorQuality.textContent = p.label;
@@ -12373,6 +12525,7 @@
             haptic(12);
         });
     }
+    setInterval(runMirrorAdaptiveCheck, 1800);
 
     function updateMirrorCamHudToggleLabel() {
         if (!btnMirrorHudToggle) return;

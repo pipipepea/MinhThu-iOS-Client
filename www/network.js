@@ -19,6 +19,8 @@
   };
   async function probe(origin) {
     const start = performance.now();
+    let kind = 'LAN';
+    try { kind = parse(origin).kind; } catch (_) {}
     const plugin = window.Capacitor?.Plugins?.MTNetwork;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
@@ -30,12 +32,30 @@
         const data = await res.json().catch(()=>null);
         result = {status:res.status,valid:data?.ok && data.app==='MinhThu 3D Mouse',host:data?.host};
       }
-      if (result.code) throw Error((errors[result.code] || result.message) + ' (' + result.code + ')');
+      if (result.code) throw Object.assign(new Error((errors[result.code] || result.message) + ' (' + result.code + ')'), {code: result.code});
       if (result.status !== 200) throw Error('HTTP ' + result.status);
       if (!result.valid) throw Error('Sai dịch vụ PC');
-      return {ok:true,host:result.host,ms:Math.max(1,Math.round(performance.now()-start))};
+      return {ok:true,host:result.host,ms:Math.max(1,Math.round(performance.now()-start)),kind};
     } catch (e) {
-      return {ok:false,error:e.name==='AbortError' ? 'Hết thời gian chờ' : e.message || 'Không liên lạc được'};
+      const code = String(e.code || '').replace(/^-/,'');
+      const raw = e.name === 'AbortError' ? 'Hết thời gian chờ' : (e.message || 'Không liên lạc được');
+      let error = raw;
+      if (navigator.onLine === false || code === '1009') {
+        error = 'iPhone/iPad đang ngoại tuyến';
+      } else if (code === '1003') {
+        error = kind === 'Tailscale' ? 'Không phân giải được địa chỉ Tailscale · kiểm tra IP hoặc tên máy' : 'Không tìm thấy địa chỉ PC';
+      } else if (['1001','1004','1005'].includes(code) || /time.?out|timed out|hết thời gian|không mở được cổng|mất kết nối|network request failed|failed to fetch/i.test(raw)) {
+        error = kind === 'Tailscale'
+          ? 'Chưa tới được PC qua Tailscale · kiểm tra VPN, PC đang thức, server và firewall'
+          : 'PC chưa phản hồi · có thể đang ngủ, server đã tắt hoặc cổng bị chặn';
+      } else if (code === '1022') {
+        error = 'iOS đã chặn HTTP · chọn HTTPS hoặc bật ngoại lệ HTTP trong app';
+      } else if (code === '1200' || code === '1202') {
+        error = 'Không xác thực được chứng chỉ HTTPS · thử HTTP :8444 nếu đang dùng mạng tin cậy';
+      } else if (/sai dịch vụ PC/i.test(raw)) {
+        error = 'Địa chỉ mở được nhưng không phải MinhThu PC Server';
+      }
+      return {ok:false,error,kind,rawError:raw};
     } finally { clearTimeout(timer); }
   }
   window.MTNetwork = Object.freeze({parse,probe,tokenKey:origin=>'mt.auth.'+origin});
