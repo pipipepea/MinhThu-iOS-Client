@@ -617,7 +617,7 @@ class MTQRScannerViewController: UIViewController, AVCaptureMetadataOutputObject
             device.autoFocusRangeRestriction = .near
         }
         if device.isSmoothAutoFocusSupported {
-            device.smoothAutoFocusEnabled = true
+            device.isSmoothAutoFocusEnabled = true
         }
         if device.isExposureModeSupported(.continuousAutoExposure) {
             device.exposureMode = .continuousAutoExposure
