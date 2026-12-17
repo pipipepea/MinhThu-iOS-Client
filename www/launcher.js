@@ -225,39 +225,73 @@
     if (vid) vid.srcObject = null;
   }
 
+  function extractQrTarget(rawValue) {
+    let raw = String(rawValue == null ? "" : rawValue).trim();
+    if (!raw) return { str: "", nameHint: "", tokenHint: "" };
+    let nameHint = "";
+    let tokenHint = "";
+    if (raw.startsWith("{") && raw.endsWith("}")) {
+      try {
+        const obj = JSON.parse(raw);
+        if (obj && typeof obj === "object") {
+          nameHint = String(obj.name || obj.pcName || "").trim();
+          tokenHint = String(obj.token || "").trim();
+          if (obj.url || obj.origin || obj.target) {
+            raw = String(obj.url || obj.origin || obj.target).trim();
+          } else if (obj.host || obj.ip) {
+            const p = obj.proto === "https" ? "https" : "http";
+            const port = Number(obj.port) || (p === "https" ? 8443 : 8444);
+            raw = `${p}://${String(obj.host || obj.ip).trim()}:${port}`;
+          }
+        }
+      } catch (_) {}
+    }
+    const urlMatch = raw.match(/https?:\/\/[^\s"'<>]+/i);
+    if (urlMatch) raw = urlMatch[0];
+    return { str: raw, nameHint, tokenHint };
+  }
+
   function handleQrPayload(rawValue) {
-    const parsed = normalizeTarget(rawValue, 8444, "http");
+    const ext = extractQrTarget(rawValue);
+    const parsed = normalizeTarget(ext.str, 8444, "http");
     if (!parsed.host) {
-      showToast("Không nhận ra địa chỉ IP trong mã QR.");
+      showToast("Không nhận ra địa chỉ IP/link trong mã QR.");
       return false;
     }
-    const port = parsed.port === 8443 ? 8444 : parsed.port;
-    const proto = parsed.port === 8443 ? "http" : parsed.proto;
+    if (!parsed.token && ext.tokenHint) parsed.token = ext.tokenHint;
+    const isIpOrLocal = /^(\d{1,3}\.){3}\d{1,3}$/.test(parsed.host) || parsed.host.endsWith(".local");
+    const port = (parsed.port === 8443 && isIpOrLocal) ? 8444 : parsed.port;
+    const proto = (parsed.port === 8443 && isIpOrLocal) ? "http" : parsed.proto;
     let item = pcs.find((p) => p.host === parsed.host && Number(p.port) === port && p.proto === proto);
     if (!item) {
-      item = { id: `pc_${Date.now()}`, name: `PC (${parsed.host})`, proto, host: parsed.host, port, token: parsed.token || "" };
+      item = { id: `pc_${Date.now()}`, name: ext.nameHint || `PC (${parsed.host})`, proto, host: parsed.host, port, token: parsed.token || "" };
       pcs.unshift(item);
       savePcs();
       renderPcs();
-    } else if (parsed.token && item.token !== parsed.token) {
-      item.token = parsed.token;
+    } else {
+      if (ext.nameHint && !item.name) item.name = ext.nameHint;
+      if (parsed.token && item.token !== parsed.token) item.token = parsed.token;
       savePcs();
     }
     stopQrScanner();
     const qrModal = document.getElementById("modal-qr-scan");
     if (qrModal) qrModal.hidden = true;
-    connectToPc(item);
+    showToast(`✓ Đã quét: ${item.host}:${item.port}`);
+    setTimeout(() => connectToPc(item), 120);
     return true;
   }
 
   async function openQrModal() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    let focusManual = false;
     const nativeQr = plugins?.MTQRScanner;
     if (nativeQr && typeof nativeQr.scan === "function") {
       try {
         const res = await nativeQr.scan();
-        if (res && res.value) {
-          handleQrPayload(res.value);
-          return;
+        if (res && res.value === "__MANUAL__") {
+          focusManual = true;
+        } else if (res && res.value) {
+          if (handleQrPayload(res.value)) return;
         }
       } catch (err) {
         const msg = String(err?.message || err || "");
@@ -271,8 +305,14 @@
     if (!modal) return;
     modal.hidden = false;
 
+    if (focusManual) {
+      if (statusEl) statusEl.textContent = "Dán link từ PC hoặc chọn Ảnh QR bên dưới.";
+      setTimeout(() => document.getElementById("inp-qr-manual")?.focus(), 80);
+      return;
+    }
+
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-      if (statusEl) statusEl.textContent = "Dán link từ mã QR vào ô bên dưới để kết nối.";
+      if (statusEl) statusEl.textContent = "Chọn Ảnh QR hoặc dán link từ mã QR vào ô dưới.";
       return;
     }
     try {
@@ -298,10 +338,10 @@
         };
         qrScanRaf = requestAnimationFrame(scanLoop);
       } else if (statusEl) {
-        statusEl.textContent = "Camera đã bật · Dán link từ QR vào ô bên dưới.";
+        statusEl.textContent = "Chọn Ảnh QR hoặc dán link từ QR vào ô bên dưới.";
       }
     } catch (_) {
-      if (statusEl) statusEl.textContent = "Chưa có quyền Camera — hãy dán link PC vào ô dưới.";
+      if (statusEl) statusEl.textContent = "Dùng 'Chọn ảnh QR từ thư viện' hoặc dán link vào ô dưới.";
     }
   }
 
@@ -468,6 +508,20 @@
     document.getElementById("btn-hdr-add")?.addEventListener("click", () => openPcModal(null));
     document.getElementById("btn-hdr-qr")?.addEventListener("click", openQrModal);
     document.getElementById("btn-close-qr")?.addEventListener("click", closeQrModal);
+    document.getElementById("btn-qr-pick-img")?.addEventListener("click", async () => {
+      const nativeQr = plugins?.MTQRScanner;
+      if (!nativeQr || typeof nativeQr.pickImage !== "function") {
+        showToast("Tính năng chọn ảnh QR hoạt động trên app iOS/iPadOS.");
+        return;
+      }
+      try {
+        const res = await nativeQr.pickImage();
+        if (res && res.value) handleQrPayload(res.value);
+      } catch (err) {
+        const msg = String(err?.message || err || "");
+        if (!/cancel/i.test(msg) && msg) showToast(msg);
+      }
+    });
     document.getElementById("modal-qr-scan")?.addEventListener("click", (e) => {
       if (e.target && e.target.id === "modal-qr-scan") closeQrModal();
     });

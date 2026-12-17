@@ -63,8 +63,8 @@
   .n-key:active { opacity: 0.78; transform: scale(0.96); }
 
   /* QWERTY + BB KEYone Glide */
-  .qw-buf-row { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
-  .qw-input { flex: 1; height: 32px; border-radius: 8px; border: 1px solid #334155; background: #020617; color: #f8fafc; padding: 0 8px; font-size: 0.78rem; outline: none; }
+  .qw-buf-row { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+  .qw-input { flex: 1; min-width: 0; height: 32px; border-radius: 8px; border: 1px solid #334155; background: #020617; color: #f8fafc; padding: 0 8px; font-size: 0.78rem; outline: none; }
   .qw-mod { height: 28px; padding: 0 6px; border-radius: 7px; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
   .qw-send-btn { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #38bdf8; background: #0284c7; color: #fff; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
   .qw-fn-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; flex-shrink: 0; }
@@ -212,6 +212,7 @@
     <section class="tab-panel" id="p-qw">
       <div class="qw-buf-row">
         <input type="text" class="qw-input" id="qw-input" placeholder="Gõ chữ / lệnh tại đây..." />
+        <button class="qw-mod" id="btn-qw-vn" onclick="toggleTelexVn(this)" style="background:#064e3b;border-color:#10b981;color:#6ee7b7;font-weight:800;" title="Bộ gõ Tiếng Việt Telex">VN</button>
         <button class="qw-mod" id="btn-qw-mode" onclick="cycleQwMode(this)" style="background:#172554;border-color:#3b82f6;color:#93c5fd;">⚡</button>
         <button class="qw-mod" id="btn-qw-glide" onclick="toggleGlide(this)" style="background:#0c4a6e;border-color:#38bdf8;color:#7dd3fc;">🖱️</button>
         <button class="qw-mod" id="btn-qw-mic" onclick="toggleLiteVoice(this)" title="Nhập bằng giọng nói">🎤</button>
@@ -390,7 +391,8 @@
     window.sendJson({ type: "key_press", value: base });
   };
   window.sendText = (t) => {
-    const s = String(t == null ? "" : t);
+    const raw = String(t == null ? "" : t);
+    const s = raw.normalize ? raw.normalize("NFC") : raw;
     if (!s) return;
     if (latchedMods.size > 0 && s.length === 1) {
       window.sendKey(s);
@@ -646,36 +648,256 @@
     }
   };
 
-  // Native iOS Keyboard Input (#qw-input) with Vietnamese Telex/VNI Common-Prefix Diff
-  const qwInpEl = document.getElementById("qw-input");
-  if (qwInpEl) {
-    let lastVal = "";
-    qwInpEl.addEventListener("input", () => {
-      const v = qwInpEl.value || "";
-      if (qwMode === "instant") {
-        let pref = 0;
-        const maxLen = Math.min(lastVal.length, v.length);
-        while (pref < maxLen && lastVal[pref] === v[pref]) pref++;
-        const delCount = lastVal.length - pref;
-        for (let i = 0; i < delCount; i++) window.sendKey("backspace");
-        const ins = v.slice(pref);
-        if (ins) window.sendText(ins);
-        lastVal = v;
-        if (v.length > 24 && v.endsWith(" ")) { qwInpEl.value = ""; lastVal = ""; }
-      } else if (qwMode === "space" && v.endsWith(" ")) {
-        window.sendText(v);
-        qwInpEl.value = "";
-        lastVal = "";
+  // Vietnamese Telex Composer (NFC precomposed output for #qw-board + Native IME diff)
+  const VN_TONE_ROWS = {
+    "a": ["a", "á", "à", "ả", "ã", "ạ"],
+    "ă": ["ă", "ắ", "ằ", "ẳ", "ẵ", "ặ"],
+    "â": ["â", "ấ", "ầ", "ẩ", "ẫ", "ậ"],
+    "e": ["e", "é", "è", "ẻ", "ẽ", "ẹ"],
+    "ê": ["ê", "ế", "ề", "ể", "ễ", "ệ"],
+    "i": ["i", "í", "ì", "ỉ", "ĩ", "ị"],
+    "o": ["o", "ó", "ò", "ỏ", "õ", "ọ"],
+    "ô": ["ô", "ố", "ồ", "ổ", "ỗ", "ộ"],
+    "ơ": ["ơ", "ớ", "ờ", "ở", "ỡ", "ợ"],
+    "u": ["u", "ú", "ù", "ủ", "ũ", "ụ"],
+    "ư": ["ư", "ứ", "ừ", "ử", "ữ", "ự"],
+    "y": ["y", "ý", "ỳ", "ỷ", "ỹ", "ỵ"],
+  };
+  const VN_FAMILY_OF = { a: "a", "ă": "a", "â": "a", e: "e", "ê": "e", i: "i", o: "o", "ô": "o", "ơ": "o", u: "u", "ư": "u", y: "y" };
+  const VN_CHAR_INFO = {};
+  Object.keys(VN_TONE_ROWS).forEach((base) => {
+    const fam = VN_FAMILY_OF[base];
+    VN_TONE_ROWS[base].forEach((ch, tone) => {
+      VN_CHAR_INFO[ch] = { base, family: fam, tone, upper: false };
+      const up = ch.toUpperCase();
+      VN_CHAR_INFO[up] = { base, family: fam, tone, upper: true };
+    });
+  });
+  function makeVnChar(base, tone, upper) {
+    const row = VN_TONE_ROWS[base];
+    const ch = (row && row[tone]) ? row[tone] : base;
+    return upper ? ch.toUpperCase() : ch;
+  }
+  function activeVowelBlock(chars) {
+    const blocks = [];
+    let cur = [];
+    for (let i = 0; i < chars.length; i++) {
+      if (VN_CHAR_INFO[chars[i]]) cur.push(i);
+      else if (cur.length) { blocks.push(cur); cur = []; }
+    }
+    if (cur.length) blocks.push(cur);
+    if (!blocks.length) return [];
+    const block = blocks[blocks.length - 1].slice();
+    if (block.length >= 2) {
+      const i0 = block[0];
+      const prev = i0 > 0 ? chars[i0 - 1].toLowerCase() : "";
+      const info0 = VN_CHAR_INFO[chars[i0]];
+      if (prev === "q" && info0.family === "u") block.shift();
+      else if (prev === "g" && info0.base === "i") block.shift();
+    }
+    return block;
+  }
+  function composeTelexWord(word, rawKey) {
+    const normWord = String(word || "").normalize("NFC");
+    const ch = String(rawKey || "");
+    if (!/^[a-zA-Z]$/.test(ch)) return (normWord + ch).normalize("NFC");
+    const low = ch.toLowerCase();
+    const chars = Array.from(normWord);
+
+    // dd -> đ / ddd -> dd / duong + d -> đương
+    if (low === "d") {
+      if (chars.length && (chars[chars.length - 1] === "đ" || chars[chars.length - 1] === "Đ")) {
+        const wasUp = chars[chars.length - 1] === "Đ";
+        chars[chars.length - 1] = wasUp ? "D" : "d";
+        return (chars.join("") + ch).normalize("NFC");
       }
-      updateSuggest(v.split(/\s+/).pop() || "");
+      for (let i = chars.length - 1; i >= 0; i--) {
+        if (chars[i] === "d" || chars[i] === "D") {
+          chars[i] = (chars[i] === "D") ? "Đ" : "đ";
+          return chars.join("").normalize("NFC");
+        }
+      }
+      return (normWord + ch).normalize("NFC");
+    }
+
+    // Tone keys: s, f, r, x, j, z
+    const toneMap = { s: 1, f: 2, r: 3, x: 4, j: 5, z: 0 };
+    if (low in toneMap) {
+      const block = activeVowelBlock(chars);
+      if (!block.length) return (normWord + ch).normalize("NFC");
+      const nextTone = toneMap[low];
+      let oldTone = 0, oldIdx = -1;
+      for (const idx of block) {
+        const inf = VN_CHAR_INFO[chars[idx]];
+        if (inf.tone > 0) { oldTone = inf.tone; oldIdx = idx; break; }
+      }
+      if (nextTone === 0) {
+        if (oldTone > 0 && oldIdx >= 0) {
+          const inf = VN_CHAR_INFO[chars[oldIdx]];
+          chars[oldIdx] = makeVnChar(inf.base, 0, inf.upper);
+          return chars.join("").normalize("NFC");
+        }
+        return (normWord + ch).normalize("NFC");
+      }
+      if (oldTone === nextTone && oldIdx >= 0) {
+        const inf = VN_CHAR_INFO[chars[oldIdx]];
+        chars[oldIdx] = makeVnChar(inf.base, 0, inf.upper);
+        return (chars.join("") + ch).normalize("NFC");
+      }
+      // Choose vowel index for tone placement
+      let targetIdx = block[0];
+      if (block.length > 1) {
+        const hatted = block.filter((idx) => {
+          const b = VN_CHAR_INFO[chars[idx]].base;
+          return b === "ă" || b === "â" || b === "ê" || b === "ô" || b === "ơ" || b === "ư";
+        });
+        if (hatted.length > 0) {
+          targetIdx = hatted[hatted.length - 1];
+        } else if (block.length >= 3) {
+          targetIdx = block[1];
+        } else {
+          const hasCoda = block[block.length - 1] < chars.length - 1;
+          const pair = VN_CHAR_INFO[chars[block[0]]].base + VN_CHAR_INFO[chars[block[1]]].base;
+          targetIdx = (hasCoda || pair === "oa" || pair === "oe" || pair === "uy") ? block[1] : block[0];
+        }
+      }
+      for (const idx of block) {
+        const inf = VN_CHAR_INFO[chars[idx]];
+        if (inf.tone > 0) chars[idx] = makeVnChar(inf.base, 0, inf.upper);
+      }
+      const tgtInf = VN_CHAR_INFO[chars[targetIdx]];
+      chars[targetIdx] = makeVnChar(tgtInf.base, nextTone, tgtInf.upper);
+      return chars.join("").normalize("NFC");
+    }
+
+    // Circumflex keys: a -> â, e -> ê, o -> ô
+    const hatTarget = { a: "â", e: "ê", o: "ô" };
+    if (low in hatTarget) {
+      for (let i = chars.length - 1; i >= 0; i--) {
+        const inf = VN_CHAR_INFO[chars[i]];
+        if (!inf || inf.family !== low) continue;
+        if (inf.base === low) {
+          chars[i] = makeVnChar(hatTarget[low], inf.tone, inf.upper);
+          return chars.join("").normalize("NFC");
+        }
+        if (inf.base === hatTarget[low]) {
+          chars[i] = makeVnChar(low, inf.tone, inf.upper);
+          return (chars.join("") + ch).normalize("NFC");
+        }
+      }
+      return (normWord + ch).normalize("NFC");
+    }
+
+    // Horn / Breve key: w (u -> ư, o -> ơ, a -> ă, uo -> ươ, bare w -> ư)
+    if (low === "w") {
+      if (chars.length === 1 && VN_CHAR_INFO[chars[0]] && VN_CHAR_INFO[chars[0]].base === "ư") {
+        const isUp = VN_CHAR_INFO[chars[0]].upper;
+        return isUp ? ch.toUpperCase() : ch;
+      }
+      for (let i = chars.length - 1; i >= 1; i--) {
+        const prevInf = VN_CHAR_INFO[chars[i - 1]];
+        const curInf = VN_CHAR_INFO[chars[i]];
+        if (!prevInf || !curInf) continue;
+        const beforeU = i >= 2 ? chars[i - 2].toLowerCase() : "";
+        if (prevInf.family === "u" && curInf.family === "o" && beforeU !== "q") {
+          if (prevInf.base === "ư" && curInf.base === "ơ") {
+            chars[i - 1] = makeVnChar("u", prevInf.tone, prevInf.upper);
+            chars[i] = makeVnChar("o", curInf.tone, curInf.upper);
+            return (chars.join("") + ch).normalize("NFC");
+          }
+          chars[i - 1] = makeVnChar("ư", prevInf.tone, prevInf.upper);
+          chars[i] = makeVnChar("ơ", curInf.tone, curInf.upper);
+          return chars.join("").normalize("NFC");
+        }
+      }
+      for (let i = chars.length - 1; i >= 0; i--) {
+        const inf = VN_CHAR_INFO[chars[i]];
+        if (!inf) continue;
+        if (inf.family === "u" && i > 0 && chars[i - 1].toLowerCase() === "q") continue;
+        if (inf.base === "a") { chars[i] = makeVnChar("ă", inf.tone, inf.upper); return chars.join("").normalize("NFC"); }
+        if (inf.base === "o") { chars[i] = makeVnChar("ơ", inf.tone, inf.upper); return chars.join("").normalize("NFC"); }
+        if (inf.base === "u") { chars[i] = makeVnChar("ư", inf.tone, inf.upper); return chars.join("").normalize("NFC"); }
+        if (inf.base === "ă" || inf.base === "ơ" || inf.base === "ư") {
+          chars[i] = makeVnChar(inf.family, inf.tone, inf.upper);
+          return (chars.join("") + ch).normalize("NFC");
+        }
+      }
+      return (normWord + (ch === "W" ? "Ư" : "ư")).normalize("NFC");
+    }
+
+    return (normWord + ch).normalize("NFC");
+  }
+  window._composeTelexWord = composeTelexWord;
+
+  function diffAndSendText(oldStr, newStr) {
+    const a = Array.from(String(oldStr || "").normalize("NFC"));
+    const b = Array.from(String(newStr || "").normalize("NFC"));
+    let pref = 0;
+    const maxLen = Math.min(a.length, b.length);
+    while (pref < maxLen && a[pref] === b[pref]) pref++;
+    const delCount = a.length - pref;
+    for (let i = 0; i < delCount; i++) window.sendKey("backspace");
+    const ins = b.slice(pref).join("");
+    if (ins) window.sendText(ins);
+  }
+
+  // Native iOS Keyboard Input (#qw-input) with Composition + Vietnamese NFC Diff
+  let qwVnTelex = true;
+  let qwTelexWord = "";
+  let imeComposing = false;
+  let lastInpVal = "";
+  function updateQwStatusText() {
+    const icons = { instant: "⚡", space: "⎵", send: "📤" };
+    const st = document.getElementById("qw-status");
+    if (!st) return;
+    const vnTag = qwVnTelex ? "🇻🇳 Telex" : "🔤 EN";
+    const wordTag = (qwMode === "instant" && qwTelexWord) ? ` · "${qwTelexWord}"` : "";
+    st.textContent = `${icons[qwMode]} ${vnTag} · ${glideOn ? "🖱️ Lướt" : "⌨️ Gõ"}${wordTag}`;
+  }
+  window.toggleTelexVn = (btn) => {
+    qwVnTelex = !qwVnTelex;
+    qwTelexWord = "";
+    if (btn) {
+      btn.textContent = qwVnTelex ? "VN" : "EN";
+      btn.style.background = qwVnTelex ? "#064e3b" : "#0f172a";
+      btn.style.borderColor = qwVnTelex ? "#10b981" : "#334155";
+      btn.style.color = qwVnTelex ? "#6ee7b7" : "#94a3b8";
+    }
+    updateQwStatusText();
+  };
+
+  const qwInpEl = document.getElementById("qw-input");
+  function syncQwInputDiff() {
+    if (!qwInpEl) return;
+    const v = String(qwInpEl.value || "").normalize("NFC");
+    if (qwMode === "instant") {
+      diffAndSendText(lastInpVal, v);
+      lastInpVal = v;
+      if (v.length > 24 && /\s$/.test(v)) { qwInpEl.value = ""; lastInpVal = ""; }
+    } else if (qwMode === "space" && /\s$/.test(v)) {
+      window.sendText(v);
+      qwInpEl.value = "";
+      lastInpVal = "";
+    }
+    updateSuggest(v.split(/\s+/).pop() || "");
+  }
+  if (qwInpEl) {
+    qwInpEl.addEventListener("compositionstart", () => { imeComposing = true; });
+    qwInpEl.addEventListener("compositionend", () => { imeComposing = false; syncQwInputDiff(); });
+    qwInpEl.addEventListener("input", (e) => {
+      if (imeComposing || (e && e.isComposing)) {
+        updateSuggest((qwInpEl.value || "").split(/\s+/).pop() || "");
+        return;
+      }
+      syncQwInputDiff();
     });
     qwInpEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); window.sendQwBuf(); lastVal = ""; }
+      if (e.key === "Enter" && !imeComposing && !e.isComposing) { e.preventDefault(); window.sendQwBuf(); }
     });
   }
 
-  // QWERTY + Shift/123 + Glide + Word Suggest
-  const SUGGEST_DICT = ["anh","em","ok","xong","chào","gửi","kiểm tra","cảm ơn","được","không","có","làm","file","line","trim","offset","move","copy","mirror","rotate","scale","dim","zoom","extents","enter","save"];
+  // QWERTY + Shift/123 + Glide + Word Suggest + Vietnamese Telex
+  const SUGGEST_DICT = ["anh","em","ok","xong","chào","gửi","kiểm tra","cảm ơn","được","không","có","làm","vâng","đã","nhé","rồi","file","line","trim","offset","move","copy","mirror","rotate","scale","dim","zoom","extents","enter","save"];
   let qwSuggestBuf = "", qwShift = false, qwSym = false;
   const ROWS_ALPHA = [
     ["Q","W","E","R","T","Y","U","I","O","P"],
@@ -711,22 +933,29 @@
   function updateSuggest(word) {
     const bar = document.getElementById("qw-suggest-bar");
     if (!bar) return;
-    const w = String(word || "").toLowerCase().trim();
-    const matches = w ? SUGGEST_DICT.filter(x => x.startsWith(w) || x.includes(w)).slice(0, 4) : ["ok", "xong", "anh", "cảm ơn"];
+    const w = String(word || "").normalize("NFC").toLowerCase().trim();
+    const matches = w ? SUGGEST_DICT.filter(x => x.startsWith(w) || x.includes(w)).slice(0, 4) : ["ok", "xong", "được", "cảm ơn"];
     const list = matches.length ? matches : [w || "ok", "xong", "được", "không"];
-    bar.innerHTML = list.map(s => `<button type="button" class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest('${s}')">${s}</button>`).join("");
+    bar.innerHTML = list.map((s, i) => `<button type="button" class="qw-mod qw-sug-btn" data-idx="${i}" style="flex:1;height:24px;font-size:0.7rem;">${s.replace(/</g, "&lt;")}</button>`).join("");
+    bar.querySelectorAll(".qw-sug-btn").forEach((b, i) => { b.onclick = () => window.applySuggest(list[i]); });
   }
   window.applySuggest = (word) => {
     const inp = document.getElementById("qw-input");
+    const clean = String(word || "").normalize("NFC");
     if (qwMode === "instant") {
-      if (qwSuggestBuf) for (let i = 0; i < qwSuggestBuf.length; i++) window.sendKey("backspace");
-      window.sendText(word + " ");
+      const prevLen = Array.from(qwTelexWord || qwSuggestBuf || "").length;
+      for (let i = 0; i < prevLen; i++) window.sendKey("backspace");
+      window.sendText(clean + " ");
+      qwTelexWord = "";
       qwSuggestBuf = "";
+      updateQwStatusText();
       updateSuggest("");
     } else if (inp) {
-      const parts = inp.value.split(/\s+/);
-      parts[parts.length - 1] = word;
-      inp.value = parts.join(" ") + " ";
+      const raw = String(inp.value || "");
+      const m = raw.match(/^(.*\s)?(\S*)$/);
+      const prefix = (m && m[1]) ? m[1] : "";
+      inp.value = prefix + clean + " ";
+      lastInpVal = inp.value;
       updateSuggest("");
     }
   };
@@ -736,19 +965,32 @@
     const icons = { instant: "⚡", space: "⎵", send: "📤" };
     qwMode = order[(order.indexOf(qwMode) + 1) % order.length];
     btn.textContent = icons[qwMode];
-    document.getElementById("qw-status").textContent = `${icons[qwMode]} · ${glideOn ? "🖱️ Lướt = Di chuột" : "⌨️ Chỉ gõ"}`;
+    qwTelexWord = "";
+    lastInpVal = qwInpEl ? String(qwInpEl.value || "").normalize("NFC") : "";
+    updateQwStatusText();
   };
   window.toggleGlide = (btn) => {
     glideOn = !glideOn;
     btn.style.background = glideOn ? "#0c4a6e" : "#0f172a";
     btn.style.color = glideOn ? "#7dd3fc" : "#64748b";
-    document.getElementById("qw-status").textContent = glideOn ? "🖱️ Lướt phím = Di chuột: BẬT" : "⌨️ Chỉ gõ phím (nhạy tối đa)";
+    updateQwStatusText();
   };
   window.sendQwBuf = () => {
     const inp = document.getElementById("qw-input");
-    if (inp && inp.value) { window.sendText(inp.value); inp.value = ""; }
-    else window.sendKey("enter");
+    if (inp && inp.value) {
+      const val = String(inp.value).normalize("NFC");
+      if (qwMode === "instant") diffAndSendText(lastInpVal, val);
+      else window.sendText(val);
+      inp.value = "";
+      lastInpVal = "";
+    } else {
+      window.sendKey("enter");
+    }
+    qwTelexWord = "";
+    qwSuggestBuf = "";
+    updateQwStatusText();
   };
+  updateQwStatusText();
   window.setFnRows = (n) => {
     const g = document.getElementById("qw-fn-grid");
     g.style.display = n === 0 ? "none" : "grid";
@@ -809,23 +1051,64 @@
         if (k === "123" || k === "ABC") { qwSym = !qwSym; renderQwBoardLayout(); return; }
         const outChar = (k.length === 1 && /[A-Z]/.test(k)) ? (qwShift ? k : k.toLowerCase()) : k;
         if (qwMode === "instant") {
-          if (k === "⌫") { window.sendKey("backspace"); qwSuggestBuf = qwSuggestBuf.slice(0, -1); updateSuggest(qwSuggestBuf); }
-          else if (k === "↵") { window.sendKey("enter"); qwSuggestBuf = ""; updateSuggest(""); }
-          else if (k === "Space") { window.sendKey("space"); qwSuggestBuf = ""; updateSuggest(""); }
-          else if (outChar.length === 1) {
-            window.sendText(outChar);
-            qwSuggestBuf = (qwSuggestBuf + outChar.toLowerCase()).slice(-12);
+          if (k === "⌫") {
+            window.sendKey("backspace");
+            const arr = Array.from(qwTelexWord || "");
+            arr.pop();
+            qwTelexWord = arr.join("");
+            qwSuggestBuf = qwTelexWord.toLowerCase();
             updateSuggest(qwSuggestBuf);
+            updateQwStatusText();
+          } else if (k === "↵") {
+            window.sendKey("enter");
+            qwTelexWord = ""; qwSuggestBuf = ""; updateSuggest(""); updateQwStatusText();
+          } else if (k === "Space") {
+            window.sendKey("space");
+            qwTelexWord = ""; qwSuggestBuf = ""; updateSuggest(""); updateQwStatusText();
+          } else if (outChar.length === 1) {
+            if (latchedMods.size > 0) {
+              window.sendText(outChar);
+              qwTelexWord = "";
+            } else if (qwVnTelex && /^[a-zA-Z]$/.test(outChar)) {
+              const prev = qwTelexWord;
+              const next = composeTelexWord(prev, outChar);
+              diffAndSendText(prev, next);
+              qwTelexWord = Array.from(next).slice(-24).join("");
+              qwSuggestBuf = qwTelexWord.toLowerCase();
+              updateSuggest(qwSuggestBuf);
+              updateQwStatusText();
+            } else {
+              window.sendText(outChar);
+              qwTelexWord = "";
+              qwSuggestBuf = (qwSuggestBuf + outChar.toLowerCase()).slice(-12);
+              updateSuggest(qwSuggestBuf);
+              updateQwStatusText();
+            }
             if (qwShift) { qwShift = false; renderQwBoardLayout(); }
           }
         } else if (inp) {
-          if (k === "⌫") inp.value = inp.value.slice(0, -1);
-          else if (k === "↵") window.sendQwBuf();
-          else if (k === "Space") { if (qwMode === "space") { window.sendText(inp.value + " "); inp.value = ""; } else inp.value += " "; }
-          else if (outChar.length === 1) {
-            inp.value += outChar;
+          if (k === "⌫") {
+            const arr = Array.from(inp.value || "");
+            arr.pop();
+            inp.value = arr.join("");
+          } else if (k === "↵") {
+            window.sendQwBuf();
+          } else if (k === "Space") {
+            if (qwMode === "space") { window.sendText(inp.value + " "); inp.value = ""; lastInpVal = ""; }
+            else inp.value += " ";
+          } else if (outChar.length === 1) {
+            if (qwVnTelex && /^[a-zA-Z]$/.test(outChar)) {
+              const curText = String(inp.value || "").normalize("NFC");
+              const m = curText.match(/^(.*\s)?([^\s]*)$/);
+              const head = (m && m[1]) ? m[1] : "";
+              const tail = (m && m[2]) ? m[2] : "";
+              inp.value = head + composeTelexWord(tail, outChar);
+            } else {
+              inp.value += outChar;
+            }
             if (qwShift) { qwShift = false; renderQwBoardLayout(); }
           }
+          lastInpVal = inp.value;
           updateSuggest((inp.value || "").split(/\s+/).pop() || "");
         }
       }
