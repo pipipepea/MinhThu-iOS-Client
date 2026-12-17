@@ -71,10 +71,11 @@
   .qw-status { height: 22px; border-radius: 7px; background: #020617; border: 1px solid #1e293b; font-size: 0.69rem; color: #38bdf8; display: flex; align-items: center; padding: 0 8px; flex-shrink: 0; }
   .qw-board { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; user-select: none; touch-action: none; }
   .qw-row { display: flex; gap: 4px; justify-content: center; }
-  .qw-key { flex: 1; height: 42px; border-radius: 8px; border: 1px solid #1e293b; background: #0f172a; color: #f8fafc; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .qw-key { flex: 1; height: 42px; border-radius: 8px; border: 1px solid #1e293b; background: #0f172a; color: #f8fafc; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .qw-key.wide { flex: 1.5; background: #1e293b; font-size: 0.76rem; }
   .qw-key.space { flex: 4.2; font-size: 0.75rem; color: #94a3b8; }
   .qw-key:active, .qw-key.key-flash { background: #0284c7 !important; border-color: #7dd3fc !important; color: #fff !important; box-shadow: 0 0 10px rgba(56,189,248,0.65); transform: scale(0.93); }
+  .qw-key.mod-on, .qw-mod.mod-on { background: #0c4a6e !important; border-color: #38bdf8 !important; color: #7dd3fc !important; }
 
   /* Gamepad */
   .gp-wrap { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
@@ -163,9 +164,9 @@
         </div>
       </div>
       <div class="mouse-btns">
-        <button class="m-btn" ontouchstart="sendJson({type:'left_down'})" ontouchend="sendJson({type:'left_up'})" onclick="sendJson({type:'left_click'})">Trái</button>
-        <button class="m-btn" onclick="sendJson({type:'middle_click'})">Giữa</button>
-        <button class="m-btn" onclick="sendJson({type:'right_click'})">Phải</button>
+        <button class="m-btn" id="btn-m-left">Trái</button>
+        <button class="m-btn" id="btn-m-mid">Giữa</button>
+        <button class="m-btn" id="btn-m-right">Phải</button>
       </div>
     </section>
 
@@ -219,9 +220,9 @@
       <div class="qw-fn-grid" id="qw-fn-grid">
         <button class="qw-mod" onclick="sendKey('esc')">Esc</button>
         <button class="qw-mod" onclick="sendKey('tab')">Tab</button>
-        <button class="qw-mod" onclick="sendKey('ctrl')">Ctrl</button>
-        <button class="qw-mod" onclick="sendKey('alt')">Alt</button>
-        <button class="qw-mod" onclick="sendKey('win')">Win</button>
+        <button class="qw-mod" onclick="toggleLatchedMod('ctrl', this)" id="mod-ctrl">Ctrl</button>
+        <button class="qw-mod" onclick="toggleLatchedMod('alt', this)" id="mod-alt">Alt</button>
+        <button class="qw-mod" onclick="toggleLatchedMod('win', this)" id="mod-win">Win</button>
         <button class="qw-mod" onclick="sendKey('delete')">Del</button>
         <button class="qw-mod" onclick="sendKey('home')">Home</button>
         <button class="qw-mod" onclick="sendKey('end')">End</button>
@@ -308,17 +309,47 @@
   const qp = new URLSearchParams(location.search || "");
   const pcOrigin = (qp.get("pc") || localStorage.getItem("mt_bundle_pc_origin_v1") || "").replace(/\/+$/, "");
   if (qp.get("pc")) try { localStorage.setItem("mt_bundle_pc_origin_v1", pcOrigin); } catch (_) {}
+  const pcToken = (qp.get("token") || localStorage.getItem("mt_bundle_token_v1") || "").trim();
+  if (qp.get("token")) try { localStorage.setItem("mt_bundle_token_v1", pcToken); } catch (_) {}
 
   let ws = null;
   let isConnected = false;
+  let keepAliveTimer = 0;
+
   function connectWs() {
     if (!pcOrigin) return;
-    const wsUrl = pcOrigin.replace(/^http/i, "ws") + "/ws";
+    const tokQs = pcToken ? `?token=${encodeURIComponent(pcToken)}` : "";
+    const wsUrl = pcOrigin.replace(/^http/i, "ws") + "/ws" + tokQs;
     try {
       ws = new WebSocket(wsUrl);
       ws.binaryType = "arraybuffer";
-      ws.onopen = () => { isConnected = true; document.getElementById("conn-dot")?.classList.add("ok"); };
-      ws.onclose = () => { isConnected = false; document.getElementById("conn-dot")?.classList.remove("ok"); setTimeout(connectWs, 2000); };
+      ws.onopen = () => {
+        isConnected = true;
+        document.getElementById("conn-dot")?.classList.add("ok");
+        window.sendBinary(4, 0, 0);
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = setInterval(() => {
+          if (ws && ws.readyState === 1) window.sendBinary(4, 0, 0);
+        }, 2500);
+      };
+      ws.onmessage = (ev) => {
+        if (typeof ev.data !== "string") return;
+        try {
+          const m = JSON.parse(ev.data);
+          if (!m || typeof m !== "object") return;
+          if (m.type === "transfer_note" || m.type === "lan_chat") {
+            const who = m.senderName || m.sender || "PC";
+            const txt = m.text || m.message || "";
+            if (txt && m.sender !== "phone") appendChatBubble(`🖥️ ${who}`, txt, false);
+          }
+        } catch (_) {}
+      };
+      ws.onclose = () => {
+        isConnected = false;
+        clearInterval(keepAliveTimer);
+        document.getElementById("conn-dot")?.classList.remove("ok");
+        setTimeout(connectWs, 2000);
+      };
       ws.onerror = () => { try { ws.close(); } catch (_) {} };
     } catch (_) {}
   }
@@ -334,19 +365,124 @@
     dv.setInt16(3, Math.max(-32767, Math.min(32767, Math.round(y))), true);
     ws.send(buf);
   };
-  window.sendKey = (k) => window.sendJson({ type: "key_press", key: String(k).toLowerCase() });
-  window.sendText = (t) => window.sendJson({ type: "type_text", text: String(t) });
 
-  // Trackpad + Side Scroll
+  // Sticky Modifiers (Ctrl / Alt / Win) + Server-compatible Key/Text protocol
+  const latchedMods = new Set();
+  window.toggleLatchedMod = (mod, el) => {
+    const m = String(mod).toLowerCase();
+    if (latchedMods.has(m)) latchedMods.delete(m);
+    else latchedMods.add(m);
+    if (el) el.classList.toggle("mod-on", latchedMods.has(m));
+  };
+  function clearLatchedMods() {
+    latchedMods.clear();
+    document.querySelectorAll("#mod-ctrl, #mod-alt, #mod-win").forEach(b => b.classList.remove("mod-on"));
+  }
+  window.sendKey = (k) => {
+    const base = String(k || "").trim().toLowerCase();
+    if (!base) return;
+    if (latchedMods.size > 0 && !base.includes("+") && !["ctrl", "alt", "win", "shift"].includes(base)) {
+      const combo = Array.from(latchedMods).concat([base]).join("+");
+      clearLatchedMods();
+      window.sendJson({ type: "key_press", value: combo });
+      return;
+    }
+    window.sendJson({ type: "key_press", value: base });
+  };
+  window.sendText = (t) => {
+    const s = String(t == null ? "" : t);
+    if (!s) return;
+    if (latchedMods.size > 0 && s.length === 1) {
+      window.sendKey(s);
+      return;
+    }
+    window.sendJson({ type: "paste_text", value: s });
+  };
+
+  // Smooth Trackpad Engine (EMA + Soft-Saturation macOS Curve + Sub-Pixel Remainder + rAF Pump)
+  const liteTpState = { remX: 0, remY: 0, bufX: 0, bufY: 0, vel: 0, lastAt: 0 };
+  const liteTpPump = { dx: 0, dy: 0, dt: 0, rafId: 0, lastFlush: 0 };
+  function processLiteMove(dx, dy, dtMs) {
+    const dt = Math.max(4, Math.min(48, dtMs || 16));
+    const rawSpeed = Math.hypot(dx, dy) / dt;
+    const decay = Math.min(0.85, Math.max(0.30, dt / 22.0));
+    liteTpState.vel = (liteTpState.vel > 0) ? (liteTpState.vel * (1.0 - decay) + rawSpeed * decay) : rawSpeed;
+    const sp = liteTpState.vel;
+    let accel = 1.0;
+    if (sp <= 0.10) accel = 0.78 + (sp / 0.10) * 0.18;
+    else if (sp <= 0.40) accel = 0.96 + ((sp - 0.10) / 0.30) * 0.34;
+    else { const ex = sp - 0.40; accel = 1.30 + (1.35 * ex) / (ex + 0.80); }
+    const sens = 1.6 * accel;
+    const alpha = sp < 0.15 ? 0.82 : (sp < 0.60 ? (0.82 + 0.18 * ((sp - 0.15) / 0.45)) : 1.0);
+    const poolX = liteTpState.bufX + dx * sens;
+    const poolY = liteTpState.bufY + dy * sens;
+    const outX = (Math.abs(poolX) < 1.3 || alpha >= 0.99) ? poolX : (poolX * alpha);
+    const outY = (Math.abs(poolY) < 1.3 || alpha >= 0.99) ? poolY : (poolY * alpha);
+    liteTpState.bufX = poolX - outX;
+    liteTpState.bufY = poolY - outY;
+    liteTpState.remX += outX;
+    liteTpState.remY += outY;
+    const ix = Math.trunc(liteTpState.remX);
+    const iy = Math.trunc(liteTpState.remY);
+    liteTpState.remX -= ix;
+    liteTpState.remY -= iy;
+    return { ix, iy };
+  }
+  function flushLitePump() {
+    liteTpPump.rafId = 0;
+    if (liteTpPump.dx === 0 && liteTpPump.dy === 0) return;
+    const now = performance.now();
+    const elapsed = liteTpPump.lastFlush ? (now - liteTpPump.lastFlush) : (liteTpPump.dt || 16);
+    const dx = liteTpPump.dx, dy = liteTpPump.dy;
+    const dt = Math.max(4, Math.min(48, elapsed || liteTpPump.dt || 16));
+    liteTpPump.lastFlush = now;
+    liteTpPump.dx = 0; liteTpPump.dy = 0; liteTpPump.dt = 0;
+    const { ix, iy } = processLiteMove(dx, dy, dt);
+    if (ix !== 0 || iy !== 0) window.sendBinary(1, ix, iy);
+  }
+  function scheduleLiteMove(dx, dy) {
+    const now = performance.now();
+    const dtMs = Math.max(4, now - (liteTpState.lastAt || now - 16));
+    liteTpState.lastAt = now;
+    liteTpPump.dx += dx;
+    liteTpPump.dy += dy;
+    liteTpPump.dt = Math.max(4, Math.min(48, (liteTpPump.dt || 0) + Math.min(36, dtMs)));
+    if (!liteTpPump.lastFlush || (now - liteTpPump.lastFlush) >= 7) {
+      if (liteTpPump.rafId) { cancelAnimationFrame(liteTpPump.rafId); liteTpPump.rafId = 0; }
+      flushLitePump();
+      return;
+    }
+    if (!liteTpPump.rafId) liteTpPump.rafId = requestAnimationFrame(flushLitePump);
+  }
+  function resetLiteTp() {
+    liteTpState.bufX = 0; liteTpState.bufY = 0; liteTpState.vel = 0; liteTpState.lastAt = performance.now();
+  }
+
+  // Trackpad + Side Scroll + Tactile Mouse Buttons
   const tp = document.getElementById("tp-pad");
   const sc = document.getElementById("tp-scroll-strip");
   if (tp) {
-    let ptrs = new Map(), one = null;
+    let ptrs = new Map(), one = null, two = null, lastTapAt = 0, dragHold = false, scRemY = 0;
     tp.addEventListener("pointerdown", (e) => {
-      if (e.target === sc || sc.contains(e.target)) return;
+      if ((sc && (e.target === sc || sc.contains(e.target))) || (e.target && e.target.closest && e.target.closest("#btn-tp-mic"))) return;
       e.preventDefault();
+      try { tp.setPointerCapture(e.pointerId); } catch (_) {}
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (ptrs.size === 1) one = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
+      const now = performance.now();
+      if (ptrs.size === 1) {
+        resetLiteTp();
+        one = { x: e.clientX, y: e.clientY, t: now, moved: false };
+        two = null;
+        if ((now - lastTapAt) <= 260) {
+          dragHold = true;
+          lastTapAt = 0;
+          window.sendJson({ type: "left_down" });
+        }
+      } else if (ptrs.size === 2) {
+        if (dragHold) { dragHold = false; window.sendJson({ type: "left_up" }); }
+        one = null;
+        two = { t: now, moved: false };
+      }
     });
     tp.addEventListener("pointermove", (e) => {
       if (!ptrs.has(e.pointerId)) return;
@@ -356,26 +492,50 @@
       prev.x = e.clientX; prev.y = e.clientY;
       if (ptrs.size === 1 && one) {
         if (Math.hypot(e.clientX - one.x, e.clientY - one.y) > 5) one.moved = true;
-        window.sendBinary(1, dx * 1.6, dy * 1.6);
+        scheduleLiteMove(dx, dy);
       } else if (ptrs.size === 2) {
-        window.sendBinary(2, 0, -dy * 5);
+        if (two && Math.hypot(dx, dy) > 3) two.moved = true;
+        scRemY += -dy * 6.5;
+        const sy = Math.trunc(scRemY);
+        if (Math.abs(sy) >= 4) { scRemY -= sy; window.sendBinary(2, 0, sy); }
       }
     });
-    const up = (e) => {
+    const up = (e, cancelled) => {
       if (!ptrs.has(e.pointerId)) return;
       ptrs.delete(e.pointerId);
-      if (ptrs.size === 0 && one && !one.moved && (Date.now() - one.t) < 250) window.sendJson({ type: "left_click" });
+      const now = performance.now();
+      if (dragHold && ptrs.size === 0) { dragHold = false; window.sendJson({ type: "left_up" }); one = null; return; }
+      if (!cancelled && two && ptrs.size === 0) {
+        if (!two.moved && (now - two.t) < 280) window.sendJson({ type: "right_click" });
+        two = null;
+        return;
+      }
+      if (!cancelled && one && ptrs.size === 0 && !one.moved && (now - one.t) < 250) {
+        window.sendJson({ type: "left_click" });
+        lastTapAt = now;
+      }
       if (ptrs.size === 0) one = null;
     };
-    tp.addEventListener("pointerup", up);
-    tp.addEventListener("pointercancel", up);
+    tp.addEventListener("pointerup", (e) => up(e, false));
+    tp.addEventListener("pointercancel", (e) => up(e, true));
   }
   if (sc) {
-    let sy = null;
-    sc.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); sy = e.clientY; });
-    sc.addEventListener("pointermove", (e) => { if (sy === null) return; e.preventDefault(); const dy = e.clientY - sy; sy = e.clientY; window.sendBinary(2, 0, -dy * 6); });
-    sc.addEventListener("pointerup", () => { sy = null; });
+    let sy = null, scRem = 0;
+    sc.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); try { sc.setPointerCapture(e.pointerId); } catch (_) {} sy = e.clientY; scRem = 0; });
+    sc.addEventListener("pointermove", (e) => { if (sy === null) return; e.preventDefault(); const dy = e.clientY - sy; sy = e.clientY; scRem += -dy * 7.5; const step = Math.trunc(scRem); if (Math.abs(step) >= 4) { scRem -= step; window.sendBinary(2, 0, step); } });
+    const scUp = () => { sy = null; scRem = 0; };
+    sc.addEventListener("pointerup", scUp);
+    sc.addEventListener("pointercancel", scUp);
   }
+  const btnML = document.getElementById("btn-m-left");
+  if (btnML) {
+    btnML.addEventListener("pointerdown", (e) => { e.preventDefault(); window.sendJson({ type: "left_down" }); });
+    const rel = () => window.sendJson({ type: "left_up" });
+    btnML.addEventListener("pointerup", rel);
+    btnML.addEventListener("pointercancel", rel);
+  }
+  document.getElementById("btn-m-mid")?.addEventListener("click", () => window.sendJson({ type: "middle_click" }));
+  document.getElementById("btn-m-right")?.addEventListener("click", () => window.sendJson({ type: "right_click" }));
 
   // Numpad & Calc
   let numMode = "calc", calcStr = "";
@@ -388,9 +548,12 @@
     if (h) h.textContent = isCalc ? "Chạm đây → Numpad ⇄" : "Chạm đây → Máy tính ⇄";
   };
   window.numPress = (k) => {
+    const NUM_KEY_MAP = { "/": "numpad_divide", "*": "numpad_multiply", "-": "numpad_subtract", "+": "numpad_add", ".": "numpad_decimal" };
     if (numMode === "numpad") {
       if (k === "clear") { calcStr = ""; document.getElementById("calc-expr").textContent = "0"; document.getElementById("calc-res").textContent = "= 0"; return; }
-      if (k.length === 1 && !"+-*/=.".includes(k)) window.sendText(k);
+      if (NUM_KEY_MAP[k]) window.sendKey(NUM_KEY_MAP[k]);
+      else if (k.length === 1 && /^[0-9]$/.test(k)) window.sendKey("numpad" + k);
+      else if (k.length === 1) window.sendText(k);
       else window.sendKey(k);
       if (k === "esc" || k === "enter") calcStr = "";
       else if (k === "backspace") calcStr = calcStr.slice(0, -1);
@@ -402,8 +565,8 @@
     if (k === "esc" || k === "clear") calcStr = "";
     else if (k === "backspace") calcStr = calcStr.slice(0, -1);
     else if (k === "enter") {
-      const res = document.getElementById("calc-res")?.textContent || "";
-      if (res) window.sendText(res);
+      const rawRes = (document.getElementById("calc-res")?.textContent || "").replace(/^=\s*/, "").trim();
+      if (rawRes && rawRes !== "Err") window.sendText(rawRes);
       calcStr = "";
     } else if (k !== "=") {
       calcStr += k;
@@ -411,63 +574,94 @@
     document.getElementById("calc-expr").textContent = calcStr || "0";
     try {
       const val = calcStr ? Function('"use strict";return (' + calcStr + ')')() : 0;
-      document.getElementById("calc-res").textContent = Number.isFinite(val) ? String(val) : "Err";
+      document.getElementById("calc-res").textContent = "= " + (Number.isFinite(val) ? String(val) : "Err");
     } catch (_) {}
   };
 
-  // Native iOS Voice (MTSpeech) + Web Speech fallback
+  // Native iOS Voice (MTSpeech: partial + final + error) + Web Speech fallback
   let voiceActive = false;
-  window.toggleLiteVoice = async (btn) => {
+  let speechHandles = [];
+  async function clearSpeechHandles() {
+    const list = speechHandles.splice(0, speechHandles.length);
+    for (const h of list) { try { if (h && typeof h.remove === "function") await h.remove(); } catch (_) {} }
+  }
+  function resetMicUi() {
+    voiceActive = false;
+    document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = ""; b.style.color = ""; });
+  }
+  window.toggleLiteVoice = async () => {
     const st = document.getElementById("qw-status");
     const mtSpeech = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MTSpeech;
     if (voiceActive) {
-      voiceActive = false;
-      document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = ""; b.style.color = ""; });
+      resetMicUi();
       if (mtSpeech && mtSpeech.stop) { try { await mtSpeech.stop(); } catch (_) {} }
-      if (st) st.textContent = "⏹ Đã dừng thu âm";
+      if (st) st.textContent = "⏳ Đang chốt câu...";
       return;
     }
-    voiceActive = true;
     document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = "#dc2626"; b.style.color = "#fff"; });
     if (st) st.textContent = "🎤 Đang nghe (Nói tiếng Việt)...";
     if (mtSpeech && mtSpeech.start) {
+      await clearSpeechHandles();
       try {
-        if (!window._mtSpeechBound && mtSpeech.addListener) {
-          window._mtSpeechBound = true;
-          mtSpeech.addListener("speechResult", (ev) => {
-            if (ev && ev.isFinal && ev.text) {
+        if (mtSpeech.addListener) {
+          speechHandles.push(await mtSpeech.addListener("partial", (ev) => {
+            if (st && ev && ev.text) st.textContent = `🎤 "${ev.text}"`;
+          }));
+          speechHandles.push(await mtSpeech.addListener("final", async (ev) => {
+            resetMicUi();
+            await clearSpeechHandles();
+            if (ev && ev.text) {
               window.sendText(ev.text + " ");
               if (st) st.textContent = `🎤 Đã gửi: "${ev.text}"`;
+            } else if (st) {
+              st.textContent = "🎤 Chưa nghe rõ.";
             }
-          });
+          }));
+          speechHandles.push(await mtSpeech.addListener("error", async (ev) => {
+            resetMicUi();
+            await clearSpeechHandles();
+            if (st) st.textContent = `⚠️ ${ev && ev.message ? ev.message : "Lỗi Mic"}`;
+          }));
         }
+        voiceActive = true;
         await mtSpeech.start({ lang: "vi-VN" });
       } catch (err) {
-        voiceActive = false;
-        if (st) st.textContent = "⚠️ Chưa cấp quyền Mic/Speech";
+        resetMicUi();
+        await clearSpeechHandles();
+        if (st) st.textContent = `⚠️ ${err && err.message ? err.message : "Chưa cấp quyền Mic/Speech"}`;
       }
     } else if (window.webkitSpeechRecognition) {
       const rec = new window.webkitSpeechRecognition();
       rec.lang = "vi-VN";
+      voiceActive = true;
       rec.onresult = (e) => {
         const txt = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : "";
         if (txt) { window.sendText(txt + " "); if (st) st.textContent = `🎤 Đã gửi: "${txt}"`; }
       };
-      rec.onend = () => { voiceActive = false; document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = ""; b.style.color = ""; }); };
+      rec.onend = () => resetMicUi();
       rec.start();
+    } else {
+      resetMicUi();
+      if (st) st.textContent = "⚠️ Thiết bị không hỗ trợ nhận dạng giọng nói";
     }
   };
 
-  // Native iOS keyboard input (#qw-input) direct sync
+  // Native iOS Keyboard Input (#qw-input) with Vietnamese Telex/VNI Common-Prefix Diff
   const qwInpEl = document.getElementById("qw-input");
   if (qwInpEl) {
     let lastVal = "";
     qwInpEl.addEventListener("input", () => {
       const v = qwInpEl.value || "";
       if (qwMode === "instant") {
-        if (v.length > lastVal.length) window.sendText(v.slice(lastVal.length));
-        else if (v.length < lastVal.length) for (let i = 0; i < (lastVal.length - v.length); i++) window.sendKey("backspace");
+        let pref = 0;
+        const maxLen = Math.min(lastVal.length, v.length);
+        while (pref < maxLen && lastVal[pref] === v[pref]) pref++;
+        const delCount = lastVal.length - pref;
+        for (let i = 0; i < delCount; i++) window.sendKey("backspace");
+        const ins = v.slice(pref);
+        if (ins) window.sendText(ins);
         lastVal = v;
+        if (v.length > 24 && v.endsWith(" ")) { qwInpEl.value = ""; lastVal = ""; }
       } else if (qwMode === "space" && v.endsWith(" ")) {
         window.sendText(v);
         qwInpEl.value = "";
@@ -480,16 +674,47 @@
     });
   }
 
-  // QWERTY + Glide + Word Suggest
+  // QWERTY + Shift/123 + Glide + Word Suggest
   const SUGGEST_DICT = ["anh","em","ok","xong","chào","gửi","kiểm tra","cảm ơn","được","không","có","làm","file","line","trim","offset","move","copy","mirror","rotate","scale","dim","zoom","extents","enter","save"];
-  let qwSuggestBuf = "";
+  let qwSuggestBuf = "", qwShift = false, qwSym = false;
+  const ROWS_ALPHA = [
+    ["Q","W","E","R","T","Y","U","I","O","P"],
+    ["A","S","D","F","G","H","J","K","L"],
+    ["⇧","Z","X","C","V","B","N","M","⌫"],
+  ];
+  const ROWS_SYM = [
+    ["1","2","3","4","5","6","7","8","9","0"],
+    ["@","#","$","%","&","*","(",")","-"],
+    ["ABC","_","+","=","/",":",";","\"","⌫"],
+  ];
+  function renderQwBoardLayout() {
+    const b = document.getElementById("qw-board");
+    if (!b) return;
+    const rows = qwSym ? ROWS_SYM : ROWS_ALPHA;
+    let html = "";
+    rows.forEach((r, ri) => {
+      const pad = (ri === 1) ? ' style="padding:0 12px;"' : "";
+      html += `<div class="qw-row"${pad}>`;
+      r.forEach((k) => {
+        const isWide = (k === "⇧" || k === "⌫" || k === "ABC");
+        const onCls = (k === "⇧" && qwShift) ? " mod-on" : "";
+        const lbl = (!qwSym && k.length === 1 && /[A-Z]/.test(k)) ? (qwShift ? k : k.toLowerCase()) : k;
+        html += `<button type="button" class="qw-key${isWide ? " wide" : ""}${onCls}" data-key="${k}">${lbl}</button>`;
+      });
+      html += "</div>";
+    });
+    html += `<div class="qw-row"><button type="button" class="qw-key wide${qwSym ? " mod-on" : ""}" data-key="123">${qwSym ? "ABC" : "123"}</button><button type="button" class="qw-key space" data-key="Space">Space</button><button type="button" class="qw-key wide" data-key="↵" style="background:#0284c7;border-color:#38bdf8;">↵</button></div>`;
+    b.innerHTML = html;
+  }
+  renderQwBoardLayout();
+
   function updateSuggest(word) {
     const bar = document.getElementById("qw-suggest-bar");
     if (!bar) return;
     const w = String(word || "").toLowerCase().trim();
     const matches = w ? SUGGEST_DICT.filter(x => x.startsWith(w) || x.includes(w)).slice(0, 4) : ["ok", "xong", "anh", "cảm ơn"];
     const list = matches.length ? matches : [w || "ok", "xong", "được", "không"];
-    bar.innerHTML = list.map(s => `<button class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest('${s}')">${s}</button>`).join("");
+    bar.innerHTML = list.map(s => `<button type="button" class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest('${s}')">${s}</button>`).join("");
   }
   window.applySuggest = (word) => {
     const inp = document.getElementById("qw-input");
@@ -517,16 +742,12 @@
     glideOn = !glideOn;
     btn.style.background = glideOn ? "#0c4a6e" : "#0f172a";
     btn.style.color = glideOn ? "#7dd3fc" : "#64748b";
+    document.getElementById("qw-status").textContent = glideOn ? "🖱️ Lướt phím = Di chuột: BẬT" : "⌨️ Chỉ gõ phím (nhạy tối đa)";
   };
   window.sendQwBuf = () => {
     const inp = document.getElementById("qw-input");
     if (inp && inp.value) { window.sendText(inp.value); inp.value = ""; }
-  };
-  window.toggleFnCfg = () => {
-    const p = document.getElementById("qw-fn-cfg");
-    const open = p.style.display === "none";
-    p.style.display = open ? "flex" : "none";
-    if (open) syncFnSlotSelect();
+    else window.sendKey("enter");
   };
   window.setFnRows = (n) => {
     const g = document.getElementById("qw-fn-grid");
@@ -536,11 +757,13 @@
   };
   function syncFnSlotSelect() {
     const sel = document.getElementById("fn-slot-sel");
+    if (!sel) return;
     sel.innerHTML = "";
     document.querySelectorAll("#qw-fn-grid button").forEach((b, i) => {
       const o = document.createElement("option"); o.value = i; o.textContent = `Ô ${i + 1}: ${b.textContent}`; sel.appendChild(o);
     });
   }
+  syncFnSlotSelect();
   window.saveFnSlot = () => {
     const sel = document.getElementById("fn-slot-sel"), inp = document.getElementById("fn-val-inp");
     const btn = document.querySelectorAll("#qw-fn-grid button")[Number(sel.value)];
@@ -556,52 +779,76 @@
   if (board) {
     let pDown = null;
     board.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { board.setPointerCapture(e.pointerId); } catch (_) {}
       const btnEl = e.target && e.target.closest ? e.target.closest(".qw-key") : null;
-      pDown = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, key: btnEl ? (btnEl.textContent || "") : "", el: btnEl };
+      const rawKey = btnEl ? (btnEl.getAttribute("data-key") || btnEl.textContent || "") : "";
+      if (btnEl) btnEl.classList.add("key-flash");
+      resetLiteTp();
+      pDown = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, key: rawKey, el: btnEl };
     });
     board.addEventListener("pointermove", (e) => {
-      if (!pDown || !glideOn) return;
-      if (Math.hypot(e.clientX - pDown.x, e.clientY - pDown.y) > 8) pDown.moved = true;
+      if (!pDown || !glideOn || e.pointerId !== pDown.id) return;
+      if (Math.hypot(e.clientX - pDown.x, e.clientY - pDown.y) > 15) {
+        pDown.moved = true;
+        if (pDown.el) pDown.el.classList.remove("key-flash");
+      }
       if (pDown.moved) {
-        window.sendBinary(1, (e.clientX - pDown.lx) * 1.6, (e.clientY - pDown.ly) * 1.6);
+        scheduleLiteMove(e.clientX - pDown.lx, e.clientY - pDown.ly);
         pDown.lx = e.clientX; pDown.ly = e.clientY;
       }
     });
-    board.addEventListener("pointerup", () => {
-      if (pDown && !pDown.moved && pDown.key) {
-        if (pDown.el) {
-          const el = pDown.el;
-          el.classList.add("key-flash");
-          setTimeout(() => el.classList.remove("key-flash"), 140);
-        }
-        const k = pDown.key, inp = document.getElementById("qw-input");
+    const finishBoard = (e, cancelled) => {
+      if (!pDown || e.pointerId !== pDown.id) return;
+      const cur = pDown;
+      pDown = null;
+      if (cur.el) setTimeout(() => cur.el.classList.remove("key-flash"), 90);
+      if (!cancelled && !cur.moved && cur.key) {
+        const k = cur.key, inp = document.getElementById("qw-input");
+        if (k === "⇧") { qwShift = !qwShift; renderQwBoardLayout(); return; }
+        if (k === "123" || k === "ABC") { qwSym = !qwSym; renderQwBoardLayout(); return; }
+        const outChar = (k.length === 1 && /[A-Z]/.test(k)) ? (qwShift ? k : k.toLowerCase()) : k;
         if (qwMode === "instant") {
           if (k === "⌫") { window.sendKey("backspace"); qwSuggestBuf = qwSuggestBuf.slice(0, -1); updateSuggest(qwSuggestBuf); }
           else if (k === "↵") { window.sendKey("enter"); qwSuggestBuf = ""; updateSuggest(""); }
           else if (k === "Space") { window.sendKey("space"); qwSuggestBuf = ""; updateSuggest(""); }
-          else if (k.length === 1) { window.sendText(k.toLowerCase()); qwSuggestBuf = (qwSuggestBuf + k.toLowerCase()).slice(-12); updateSuggest(qwSuggestBuf); }
+          else if (outChar.length === 1) {
+            window.sendText(outChar);
+            qwSuggestBuf = (qwSuggestBuf + outChar.toLowerCase()).slice(-12);
+            updateSuggest(qwSuggestBuf);
+            if (qwShift) { qwShift = false; renderQwBoardLayout(); }
+          }
         } else if (inp) {
           if (k === "⌫") inp.value = inp.value.slice(0, -1);
           else if (k === "↵") window.sendQwBuf();
           else if (k === "Space") { if (qwMode === "space") { window.sendText(inp.value + " "); inp.value = ""; } else inp.value += " "; }
-          else if (k.length === 1) inp.value += k.toLowerCase();
+          else if (outChar.length === 1) {
+            inp.value += outChar;
+            if (qwShift) { qwShift = false; renderQwBoardLayout(); }
+          }
           updateSuggest((inp.value || "").split(/\s+/).pop() || "");
         }
       }
-      pDown = null;
-    });
+    };
+    board.addEventListener("pointerup", (e) => finishBoard(e, false));
+    board.addEventListener("pointercancel", (e) => finishBoard(e, true));
   }
 
   // Black Glide Pad between Suggest Bar and QWERTY
   const qwGlidePad = document.getElementById("qw-glide-pad");
   if (qwGlidePad) {
     let gp = null;
-    qwGlidePad.addEventListener("pointerdown", (e) => { e.preventDefault(); gp = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }; });
+    qwGlidePad.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { qwGlidePad.setPointerCapture(e.pointerId); } catch (_) {}
+      resetLiteTp();
+      gp = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
+    });
     qwGlidePad.addEventListener("pointermove", (e) => {
       if (!gp) return;
       if (Math.hypot(e.clientX - gp.x, e.clientY - gp.y) > 5) gp.moved = true;
       if (gp.moved) {
-        window.sendBinary(1, (e.clientX - gp.lx) * 1.6, (e.clientY - gp.ly) * 1.6);
+        scheduleLiteMove(e.clientX - gp.lx, e.clientY - gp.ly);
         gp.lx = e.clientX; gp.ly = e.clientY;
       }
     });
@@ -617,9 +864,21 @@
     div.style.cssText = isMe
       ? "align-self:flex-end;background:#0c4a6e;border:1px solid #0284c7;padding:6px 9px;border-radius:10px;max-width:85%;color:#fff;"
       : "align-self:flex-start;background:#0f172a;border:1px solid #334155;padding:6px 9px;border-radius:10px;max-width:85%;";
-    div.innerHTML = `<div style="font-size:0.65rem;color:${isMe ? "#bae6fd" : "#38bdf8"};font-weight:700;">${sender}</div><div>${text}</div>`;
+    const sDiv = document.createElement("div");
+    sDiv.style.cssText = `font-size:0.65rem;color:${isMe ? "#bae6fd" : "#38bdf8"};font-weight:700;`;
+    sDiv.textContent = sender;
+    const tDiv = document.createElement("div");
+    tDiv.textContent = text;
+    div.appendChild(sDiv);
+    div.appendChild(tDiv);
     list.appendChild(div);
     list.scrollTop = list.scrollHeight;
+  }
+  const chatInpEl = document.getElementById("chat-inp");
+  if (chatInpEl) {
+    chatInpEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); window.sendLiteChat(); }
+    });
   }
   window.sendLiteChat = async () => {
     const inp = document.getElementById("chat-inp");
@@ -627,20 +886,26 @@
     if (!txt || !pcOrigin) return;
     inp.value = "";
     appendChatBubble("📱 iPhone 7", txt, true);
+    const hdrs = { "Content-Type": "application/json" };
+    if (pcToken) hdrs["X-Phone-Token"] = pcToken;
     try {
-      await fetch(`${pcOrigin}/api/transfer/note`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: txt, copy: true, scope: "group" }) });
+      await fetch(`${pcOrigin}/api/transfer/note`, { method: "POST", headers: hdrs, body: JSON.stringify({ text: txt, copy: true, scope: "group" }) });
     } catch (_) {}
   };
   window.uploadLiteFile = async (inp) => {
     const f = inp && inp.files && inp.files[0];
     if (!f || !pcOrigin) return;
     appendChatBubble("📱 iPhone 7", `📎 Đang gửi: ${f.name}...`, true);
+    const hdrs = pcToken ? { "X-Phone-Token": pcToken } : {};
     try {
       const fd = new FormData();
       fd.append("file", f);
-      const r = await fetch(`${pcOrigin}/api/transfer/upload`, { method: "POST", body: fd });
+      const r = await fetch(`${pcOrigin}/api/transfer/upload`, { method: "POST", headers: hdrs, body: fd });
       if (r.ok) appendChatBubble("📱 iPhone 7", `✅ Đã gửi: ${f.name}`, true);
-    } catch (_) {}
+      else appendChatBubble("📱 iPhone 7", `⚠️ Lỗi gửi file (${r.status})`, true);
+    } catch (_) {
+      appendChatBubble("📱 iPhone 7", "⚠️ Mất kết nối khi gửi file", true);
+    }
     inp.value = "";
   };
 

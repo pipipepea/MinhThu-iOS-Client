@@ -408,11 +408,166 @@ public class MTClipboardPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+@objc(MTQRScannerPlugin)
+public class MTQRScannerPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MTQRScannerPlugin"
+    public let jsName = "MTQRScanner"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc public func scan(_ call: CAPPluginCall) {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .authorized {
+            DispatchQueue.main.async { self.presentScanner(call: call) }
+        } else if status == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                if granted {
+                    DispatchQueue.main.async { self.presentScanner(call: call) }
+                } else {
+                    call.reject("Chưa cấp quyền Camera (Cài đặt → MinhThu Touchpad → Camera).")
+                }
+            }
+        } else {
+            call.reject("Chưa cấp quyền Camera (Cài đặt → MinhThu Touchpad → Camera).")
+        }
+    }
+
+    private func presentScanner(call: CAPPluginCall) {
+        guard let host = self.bridge?.viewController else {
+            call.reject("Không mở được màn hình quét QR.")
+            return
+        }
+        let vc = MTQRScannerViewController()
+        vc.modalPresentationStyle = .fullScreen
+        vc.onComplete = { result in
+            if let code = result, !code.isEmpty {
+                call.resolve(["value": code])
+            } else {
+                call.reject("cancelled")
+            }
+        }
+        host.present(vc, animated: true)
+    }
+}
+
+class MTQRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    var onComplete: ((String?) -> Void)?
+    private var captureSession: AVCaptureSession?
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var finished = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+
+        let session = AVCaptureSession()
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device),
+              session.canAddInput(input) else {
+            finish(with: nil)
+            return
+        }
+        session.addInput(input)
+
+        let output = AVCaptureMetadataOutput()
+        if session.canAddOutput(output) {
+            session.addOutput(output)
+            output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+            output.metadataObjectTypes = [.qr]
+        }
+
+        let preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.frame = view.bounds
+        preview.videoGravity = .resizeAspectFill
+        view.layer.addSublayer(preview)
+        previewLayer = preview
+        captureSession = session
+
+        let guide = UIView()
+        guide.layer.borderColor = UIColor.systemTeal.cgColor
+        guide.layer.borderWidth = 2.5
+        guide.layer.cornerRadius = 16
+        guide.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(guide)
+
+        let lbl = UILabel()
+        lbl.text = "Đưa camera vào mã QR trên PC"
+        lbl.textColor = .white
+        lbl.font = .boldSystemFont(ofSize: 15)
+        lbl.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        lbl.textAlignment = .center
+        lbl.layer.cornerRadius = 10
+        lbl.clipsToBounds = true
+        lbl.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(lbl)
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setTitle("✕ Đóng", for: .normal)
+        closeBtn.setTitleColor(.white, for: .normal)
+        closeBtn.titleLabel?.font = .boldSystemFont(ofSize: 15)
+        closeBtn.backgroundColor = UIColor.black.withAlphaComponent(0.7)
+        closeBtn.layer.cornerRadius = 18
+        closeBtn.translatesAutoresizingMaskIntoConstraints = false
+        closeBtn.addTarget(self, action: #selector(onCloseTap), for: .touchUpInside)
+        view.addSubview(closeBtn)
+
+        NSLayoutConstraint.activate([
+            guide.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            guide.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            guide.widthAnchor.constraint(equalToConstant: 240),
+            guide.heightAnchor.constraint(equalToConstant: 240),
+            lbl.bottomAnchor.constraint(equalTo: guide.topAnchor, constant: -18),
+            lbl.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            lbl.widthAnchor.constraint(equalToConstant: 260),
+            lbl.heightAnchor.constraint(equalToConstant: 34),
+            closeBtn.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+            closeBtn.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            closeBtn.widthAnchor.constraint(equalToConstant: 92),
+            closeBtn.heightAnchor.constraint(equalToConstant: 36)
+        ])
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            session.startRunning()
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
+    }
+
+    @objc private func onCloseTap() {
+        finish(with: nil)
+    }
+
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
+        if finished { return }
+        if let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+           let val = obj.stringValue, !val.isEmpty {
+            finish(with: val)
+        }
+    }
+
+    private func finish(with value: String?) {
+        if finished { return }
+        finished = true
+        let session = captureSession
+        DispatchQueue.global(qos: .userInitiated).async {
+            if session?.isRunning == true { session?.stopRunning() }
+        }
+        dismiss(animated: true) { [weak self] in
+            self?.onComplete?(value)
+        }
+    }
+}
+
 class MTBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(MTMotionPlugin())
         bridge?.registerPluginInstance(MTSpeechPlugin())
         bridge?.registerPluginInstance(MTClipboardPlugin())
+        bridge?.registerPluginInstance(MTQRScannerPlugin())
     }
 }
 

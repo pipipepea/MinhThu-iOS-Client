@@ -74,6 +74,7 @@
     let s = String(rawHost || "").trim();
     let proto = fallbackProto === "https" ? "https" : "http";
     let port = Number(rawPort) || (proto === "https" ? 8443 : 8444);
+    let token = "";
 
     if (/^https?:\/\//i.test(s)) {
       try {
@@ -81,8 +82,14 @@
         proto = u.protocol === "https:" ? "https" : "http";
         s = u.hostname;
         if (u.port) port = Number(u.port);
+        token = (u.searchParams.get("token") || "").trim();
       } catch (_) {}
     } else {
+      const qIdx = s.indexOf("?");
+      if (qIdx >= 0) {
+        try { token = (new URLSearchParams(s.slice(qIdx)).get("token") || "").trim(); } catch (_) {}
+        s = s.slice(0, qIdx);
+      }
       s = s.replace(/\/.*$/, "");
       if (s.includes(":")) {
         const [h, p] = s.split(":", 2);
@@ -90,16 +97,17 @@
         if (Number(p) > 0) port = Number(p);
       }
     }
-    return { proto, host: s, port: Math.max(1, Math.min(65535, port)) };
+    return { proto, host: s, port: Math.max(1, Math.min(65535, port)), token };
   }
 
   function buildAppUrl(pc) {
     const origin = `${pc.proto}://${pc.host}:${pc.port}`;
+    const tokPart = pc.token ? `&token=${encodeURIComponent(pc.token)}` : "";
     // Use pre-bundled local controller.html inside native iOS shell (~0.2s boot, 0 PC static file load)
     if (plugins) {
-      return `controller.html?pc=${encodeURIComponent(origin)}&name=${encodeURIComponent(pc.name || "")}`;
+      return `controller.html?pc=${encodeURIComponent(origin)}&name=${encodeURIComponent(pc.name || "")}${tokPart}`;
     }
-    return `${origin}/?mt_ios_app=1`;
+    return `${origin}/?mt_ios_app=1${pc.token ? ('&token=' + encodeURIComponent(pc.token)) : ''}`;
   }
 
   function computeWaveDurationSec(ms) {
@@ -227,10 +235,13 @@
     const proto = parsed.port === 8443 ? "http" : parsed.proto;
     let item = pcs.find((p) => p.host === parsed.host && Number(p.port) === port && p.proto === proto);
     if (!item) {
-      item = { id: `pc_${Date.now()}`, name: `PC (${parsed.host})`, proto, host: parsed.host, port };
+      item = { id: `pc_${Date.now()}`, name: `PC (${parsed.host})`, proto, host: parsed.host, port, token: parsed.token || "" };
       pcs.unshift(item);
       savePcs();
       renderPcs();
+    } else if (parsed.token && item.token !== parsed.token) {
+      item.token = parsed.token;
+      savePcs();
     }
     stopQrScanner();
     const qrModal = document.getElementById("modal-qr-scan");
@@ -240,6 +251,20 @@
   }
 
   async function openQrModal() {
+    const nativeQr = plugins?.MTQRScanner;
+    if (nativeQr && typeof nativeQr.scan === "function") {
+      try {
+        const res = await nativeQr.scan();
+        if (res && res.value) {
+          handleQrPayload(res.value);
+          return;
+        }
+      } catch (err) {
+        const msg = String(err?.message || err || "");
+        if (/cancel/i.test(msg)) return;
+        if (msg) showToast(msg);
+      }
+    }
     const modal = document.getElementById("modal-qr-scan");
     const statusEl = document.getElementById("qr-status");
     const vid = document.getElementById("qr-video");
