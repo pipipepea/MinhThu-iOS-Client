@@ -3,6 +3,8 @@ import Capacitor
 import CoreMotion
 import Speech
 import AVFoundation
+import CoreImage
+import PhotosUI
 
 @objc(MTMotionPlugin)
 public class MTMotionPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -415,6 +417,7 @@ class MTBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MTMotionPlugin())
         bridge?.registerPluginInstance(MTSpeechPlugin())
         bridge?.registerPluginInstance(MTClipboardPlugin())
+        bridge?.registerPluginInstance(MTQRScannerPlugin())
     }
 }
 
@@ -561,4 +564,494 @@ public final class MTChannelPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     deinit { task?.cancel() }
+}
+
+enum MTQRImageDecoder {
+    static func decode(image: UIImage) -> String? {
+        guard let ciInput = CIImage(image: image) ?? image.cgImage.map({ CIImage(cgImage: $0) }) else {
+            return nil
+        }
+        let detector = CIDetector(
+            ofType: CIDetectorTypeQRCode,
+            context: nil,
+            options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+        )
+        let candidates: [CIImage] = [
+            ciInput,
+            ciInput.applyingFilter("CIColorInvert")
+        ]
+        for ci in candidates {
+            if let features = detector?.features(in: ci) as? [CIQRCodeFeature] {
+                for f in features {
+                    if let msg = f.messageString?.trimmingCharacters(in: .whitespacesAndNewlines), !msg.isEmpty {
+                        return msg
+                    }
+                }
+            }
+        }
+        return nil
+    }
+}
+
+final class MTQRPhotoPickerHelper: NSObject, PHPickerViewControllerDelegate {
+    private var completion: ((String?, String?) -> Void)?
+
+    func present(from host: UIViewController, completion: @escaping (String?, String?) -> Void) {
+        self.completion = completion
+        var cfg = PHPickerConfiguration(photoLibrary: .shared())
+        cfg.filter = .images
+        cfg.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: cfg)
+        picker.delegate = self
+        host.present(picker, animated: true)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        let cb = self.completion
+        self.completion = nil
+        guard let provider = results.first?.itemProvider,
+              provider.canLoadObject(ofClass: UIImage.self) else {
+            picker.dismiss(animated: true) {
+                cb?(nil, "cancelled")
+            }
+            return
+        }
+        provider.loadObject(ofClass: UIImage.self) { object, _ in
+            guard let img = object as? UIImage else {
+                DispatchQueue.main.async {
+                    picker.dismiss(animated: true) {
+                        cb?(nil, "Không đọc được ảnh vừa chọn.")
+                    }
+                }
+                return
+            }
+            let code = MTQRImageDecoder.decode(image: img)
+            DispatchQueue.main.async {
+                picker.dismiss(animated: true) {
+                    if let val = code, !val.isEmpty {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        cb?(val, nil)
+                    } else {
+                        cb?(nil, "Không tìm thấy mã QR trong ảnh này.")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@objc(MTQRScannerPlugin)
+public class MTQRScannerPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MTQRScannerPlugin"
+    public let jsName = "MTQRScanner"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pickImage", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var activePhotoHelper: MTQRPhotoPickerHelper?
+
+    private func resolveTopViewController() -> UIViewController? {
+        if let root = self.bridge?.viewController {
+            var top = root
+            while let presented = top.presentedViewController {
+                top = presented
+            }
+            return top
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard var top = activeScene?.windows.first(where: { $0.isKeyWindow })?.rootViewController
+                ?? activeScene?.windows.first?.rootViewController else {
+            return nil
+        }
+        while let presented = top.presentedViewController {
+            top = presented
+        }
+        return top
+    }
+
+    @objc public func scan(_ call: CAPPluginCall) {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .authorized {
+            DispatchQueue.main.async { self.presentScanner(call: call) }
+        } else if status == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                if granted {
+                    DispatchQueue.main.async { self.presentScanner(call: call) }
+                } else {
+                    call.reject("Chưa cấp quyền Camera (Cài đặt → MinhThu Touchpad → Camera).")
+                }
+            }
+        } else {
+            call.reject("Chưa cấp quyền Camera (Cài đặt → MinhThu Touchpad → Camera).")
+        }
+    }
+
+    @objc public func pickImage(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let host = self.resolveTopViewController() else {
+                call.reject("Không mở được thư viện ảnh.")
+                return
+            }
+            let helper = MTQRPhotoPickerHelper()
+            self.activePhotoHelper = helper
+            helper.present(from: host) { [weak self] code, errMsg in
+                self?.activePhotoHelper = nil
+                if let val = code, !val.isEmpty {
+                    call.resolve(["value": val])
+                } else {
+                    call.reject(errMsg ?? "cancelled")
+                }
+            }
+        }
+    }
+
+    private func presentScanner(call: CAPPluginCall) {
+        guard let host = resolveTopViewController() else {
+            call.reject("Không mở được màn hình quét QR.")
+            return
+        }
+        let vc = MTQRScannerViewController()
+        vc.modalPresentationStyle = .fullScreen
+        vc.onComplete = { result in
+            if let code = result, !code.isEmpty {
+                call.resolve(["value": code])
+            } else {
+                call.reject("cancelled")
+            }
+        }
+        host.present(vc, animated: true)
+    }
+}
+
+class MTQRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate, PHPickerViewControllerDelegate {
+    var onComplete: ((String?) -> Void)?
+    private var captureSession: AVCaptureSession?
+    private var videoDevice: AVCaptureDevice?
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var statusLabel: UILabel?
+    private var torchBtn: UIButton?
+    private var focusRing: UIView?
+    private var cameraErrorMsg: String?
+    private var finished = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+
+        setupCaptureSession()
+        setupOverlayUI()
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(onTapFocus(_:)))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
+    }
+
+    private func setupCaptureSession() {
+        let session = AVCaptureSession()
+        session.beginConfiguration()
+        if session.canSetSessionPreset(.hd1920x1080) {
+            session.sessionPreset = .hd1920x1080
+        } else if session.canSetSessionPreset(.high) {
+            session.sessionPreset = .high
+        }
+
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+                ?? AVCaptureDevice.default(for: .video) else {
+            session.commitConfiguration()
+            cameraErrorMsg = "Không tìm thấy Camera sau — chọn Ảnh QR hoặc Nhập link."
+            return
+        }
+        videoDevice = device
+
+        try? device.lockForConfiguration()
+        if device.isFocusModeSupported(.continuousAutoFocus) {
+            device.focusMode = .continuousAutoFocus
+        }
+        if device.isAutoFocusRangeRestrictionSupported {
+            device.autoFocusRangeRestriction = .near
+        }
+        if device.isSmoothAutoFocusSupported {
+            device.isSmoothAutoFocusEnabled = true
+        }
+        if device.isExposureModeSupported(.continuousAutoExposure) {
+            device.exposureMode = .continuousAutoExposure
+        }
+        device.unlockForConfiguration()
+
+        guard let input = try? AVCaptureDeviceInput(device: device),
+              session.canAddInput(input) else {
+            session.commitConfiguration()
+            cameraErrorMsg = "Không khởi tạo được Camera — thử Ảnh QR hoặc Nhập link."
+            return
+        }
+        session.addInput(input)
+
+        let output = AVCaptureMetadataOutput()
+        guard session.canAddOutput(output) else {
+            session.commitConfiguration()
+            cameraErrorMsg = "Camera không hỗ trợ bộ đọc QR — thử Ảnh QR hoặc Nhập link."
+            return
+        }
+        session.addOutput(output)
+        output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+        if output.availableMetadataObjectTypes.contains(.qr) {
+            output.metadataObjectTypes = [.qr]
+        } else if !output.availableMetadataObjectTypes.isEmpty {
+            output.metadataObjectTypes = output.availableMetadataObjectTypes
+        }
+        output.rectOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
+        session.commitConfiguration()
+
+        let preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.frame = view.bounds
+        preview.videoGravity = .resizeAspectFill
+        view.layer.insertSublayer(preview, at: 0)
+        previewLayer = preview
+        captureSession = session
+    }
+
+    private func setupOverlayUI() {
+        let guide = UIView()
+        guide.layer.borderColor = UIColor.systemTeal.cgColor
+        guide.layer.borderWidth = 2.5
+        guide.layer.cornerRadius = 16
+        guide.isUserInteractionEnabled = false
+        guide.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(guide)
+
+        let lbl = UILabel()
+        lbl.text = cameraErrorMsg ?? "Đưa camera vào mã QR (chạm để lấy nét)"
+        lbl.textColor = .white
+        lbl.font = .boldSystemFont(ofSize: 13.5)
+        lbl.numberOfLines = 2
+        lbl.backgroundColor = UIColor.black.withAlphaComponent(0.68)
+        lbl.textAlignment = .center
+        lbl.layer.cornerRadius = 10
+        lbl.clipsToBounds = true
+        lbl.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(lbl)
+        statusLabel = lbl
+
+        let ring = UIView(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
+        ring.layer.borderColor = UIColor.systemYellow.cgColor
+        ring.layer.borderWidth = 2
+        ring.layer.cornerRadius = 10
+        ring.alpha = 0
+        ring.isUserInteractionEnabled = false
+        view.addSubview(ring)
+        focusRing = ring
+
+        let torch = UIButton(type: .system)
+        torch.setTitle("🔦 Đèn", for: .normal)
+        torch.setTitleColor(.white, for: .normal)
+        torch.titleLabel?.font = .boldSystemFont(ofSize: 14)
+        torch.backgroundColor = UIColor.black.withAlphaComponent(0.7)
+        torch.layer.cornerRadius = 18
+        torch.isHidden = !(videoDevice?.hasTorch ?? false)
+        torch.translatesAutoresizingMaskIntoConstraints = false
+        torch.addTarget(self, action: #selector(onTorchTap), for: .touchUpInside)
+        view.addSubview(torch)
+        torchBtn = torch
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setTitle("✕ Đóng", for: .normal)
+        closeBtn.setTitleColor(.white, for: .normal)
+        closeBtn.titleLabel?.font = .boldSystemFont(ofSize: 15)
+        closeBtn.backgroundColor = UIColor.black.withAlphaComponent(0.7)
+        closeBtn.layer.cornerRadius = 18
+        closeBtn.translatesAutoresizingMaskIntoConstraints = false
+        closeBtn.addTarget(self, action: #selector(onCloseTap), for: .touchUpInside)
+        view.addSubview(closeBtn)
+
+        let pickBtn = UIButton(type: .system)
+        pickBtn.setTitle("🖼 Ảnh QR", for: .normal)
+        pickBtn.setTitleColor(.white, for: .normal)
+        pickBtn.titleLabel?.font = .boldSystemFont(ofSize: 14)
+        pickBtn.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.88)
+        pickBtn.layer.cornerRadius = 18
+        pickBtn.translatesAutoresizingMaskIntoConstraints = false
+        pickBtn.addTarget(self, action: #selector(onPickImageTap), for: .touchUpInside)
+        view.addSubview(pickBtn)
+
+        let manualBtn = UIButton(type: .system)
+        manualBtn.setTitle("⌨️ Dán link", for: .normal)
+        manualBtn.setTitleColor(.white, for: .normal)
+        manualBtn.titleLabel?.font = .boldSystemFont(ofSize: 14)
+        manualBtn.backgroundColor = UIColor.darkGray.withAlphaComponent(0.85)
+        manualBtn.layer.cornerRadius = 18
+        manualBtn.translatesAutoresizingMaskIntoConstraints = false
+        manualBtn.addTarget(self, action: #selector(onManualTap), for: .touchUpInside)
+        view.addSubview(manualBtn)
+
+        NSLayoutConstraint.activate([
+            guide.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            guide.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -12),
+            guide.widthAnchor.constraint(equalToConstant: 240),
+            guide.heightAnchor.constraint(equalToConstant: 240),
+            lbl.bottomAnchor.constraint(equalTo: guide.topAnchor, constant: -14),
+            lbl.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            lbl.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -32),
+            lbl.widthAnchor.constraint(greaterThanOrEqualToConstant: 250),
+            lbl.heightAnchor.constraint(greaterThanOrEqualToConstant: 36),
+            torch.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+            torch.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            torch.widthAnchor.constraint(equalToConstant: 92),
+            torch.heightAnchor.constraint(equalToConstant: 36),
+            closeBtn.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+            closeBtn.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            closeBtn.widthAnchor.constraint(equalToConstant: 92),
+            closeBtn.heightAnchor.constraint(equalToConstant: 36),
+            pickBtn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            pickBtn.trailingAnchor.constraint(equalTo: view.centerXAnchor, constant: -8),
+            pickBtn.widthAnchor.constraint(equalToConstant: 132),
+            pickBtn.heightAnchor.constraint(equalToConstant: 42),
+            manualBtn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            manualBtn.leadingAnchor.constraint(equalTo: view.centerXAnchor, constant: 8),
+            manualBtn.widthAnchor.constraint(equalToConstant: 132),
+            manualBtn.heightAnchor.constraint(equalToConstant: 42)
+        ])
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if !finished, let session = captureSession, !session.isRunning {
+            DispatchQueue.global(qos: .userInitiated).async {
+                session.startRunning()
+            }
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
+        if let conn = previewLayer?.connection, conn.isVideoOrientationSupported {
+            conn.videoOrientation = .portrait
+        }
+    }
+
+    @objc private func onTapFocus(_ gr: UITapGestureRecognizer) {
+        let pt = gr.location(in: view)
+        guard let dev = videoDevice, let layer = previewLayer else { return }
+        let devPt = layer.captureDevicePointConverted(fromLayerPoint: pt)
+        try? dev.lockForConfiguration()
+        if dev.isFocusPointOfInterestSupported {
+            dev.focusPointOfInterest = devPt
+            if dev.isFocusModeSupported(.continuousAutoFocus) {
+                dev.focusMode = .continuousAutoFocus
+            } else if dev.isFocusModeSupported(.autoFocus) {
+                dev.focusMode = .autoFocus
+            }
+        }
+        if dev.isExposurePointOfInterestSupported {
+            dev.exposurePointOfInterest = devPt
+            if dev.isExposureModeSupported(.continuousAutoExposure) {
+                dev.exposureMode = .continuousAutoExposure
+            }
+        }
+        dev.unlockForConfiguration()
+
+        if let ring = focusRing {
+            ring.center = pt
+            ring.transform = CGAffineTransform(scaleX: 1.25, y: 1.25)
+            ring.alpha = 1
+            UIView.animate(withDuration: 0.35, animations: {
+                ring.transform = .identity
+            }) { _ in
+                UIView.animate(withDuration: 0.3) { ring.alpha = 0 }
+            }
+        }
+    }
+
+    @objc private func onTorchTap() {
+        guard let dev = videoDevice, dev.hasTorch else { return }
+        try? dev.lockForConfiguration()
+        let nextOn = (dev.torchMode != .on)
+        dev.torchMode = nextOn ? .on : .off
+        dev.unlockForConfiguration()
+        torchBtn?.backgroundColor = nextOn
+            ? UIColor.systemYellow.withAlphaComponent(0.85)
+            : UIColor.black.withAlphaComponent(0.7)
+        torchBtn?.setTitleColor(nextOn ? .black : .white, for: .normal)
+    }
+
+    @objc private func onPickImageTap() {
+        var cfg = PHPickerConfiguration(photoLibrary: .shared())
+        cfg.filter = .images
+        cfg.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: cfg)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    @objc private func onManualTap() {
+        finish(with: "__MANUAL__")
+    }
+
+    @objc private func onCloseTap() {
+        finish(with: nil)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        guard let provider = results.first?.itemProvider,
+              provider.canLoadObject(ofClass: UIImage.self) else {
+            picker.dismiss(animated: true)
+            return
+        }
+        statusLabel?.text = "Đang đọc mã QR từ ảnh..."
+        provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
+            guard let img = object as? UIImage else {
+                DispatchQueue.main.async {
+                    picker.dismiss(animated: true)
+                    self?.statusLabel?.text = "Không đọc được ảnh — thử chọn ảnh khác."
+                }
+                return
+            }
+            let code = MTQRImageDecoder.decode(image: img)
+            DispatchQueue.main.async {
+                picker.dismiss(animated: true) {
+                    guard let self = self else { return }
+                    if let val = code, !val.isEmpty {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        self.finish(with: val)
+                    } else {
+                        self.statusLabel?.text = "Không tìm thấy QR trong ảnh — thử chụp gần hoặc Dán link."
+                    }
+                }
+            }
+        }
+    }
+
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
+        if finished { return }
+        if let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+           let val = obj.stringValue, !val.isEmpty {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            finish(with: val)
+        }
+    }
+
+    private func finish(with value: String?) {
+        if finished { return }
+        finished = true
+        if let dev = videoDevice, dev.hasTorch, dev.torchMode == .on {
+            try? dev.lockForConfiguration()
+            dev.torchMode = .off
+            dev.unlockForConfiguration()
+        }
+        let cb = onComplete
+        onComplete = nil
+        let session = captureSession
+        DispatchQueue.global(qos: .userInitiated).async {
+            if session?.isRunning == true { session?.stopRunning() }
+        }
+        if presentingViewController != nil {
+            dismiss(animated: true) {
+                cb?(value)
+            }
+        } else {
+            cb?(value)
+        }
+    }
 }
