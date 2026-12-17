@@ -10,21 +10,21 @@
   .app-shell { display: flex; flex-direction: column; width: 100%; height: 100%; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: #000; }
   .app-shell.tabs-hidden .tab-bar { display: none; }
 
-  /* Header */
-  .app-hdr { height: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; background: #05080f; position: relative; flex-shrink: 0; }
+  /* Header (Slim Fullscreen) */
+  .app-hdr { height: 36px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; background: #05080f; position: relative; flex-shrink: 0; }
   .hdr-left { display: flex; align-items: center; gap: 6px; z-index: 2; }
-  .pill-btn { height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  .pill-btn { height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 0.74rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
   .conn-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; display: inline-block; }
   .conn-dot.ok { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
 
   /* Fiery Cyber-Eyes Tab Switcher (Dead-Center) */
   .top-orb-wrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; z-index: 20; }
-  .top-eyes-btn { width: 60px; height: 26px; border-radius: 999px; background: rgba(9,13,22,0.78); border: 1px solid rgba(56,189,248,0.45); display: flex; align-items: center; justify-content: center; gap: 8px; user-select: none; touch-action: none; opacity: 0.88; transition: all 0.15s ease; }
-  .eye-dot { width: 13px; height: 9px; border-radius: 75% 15% 75% 15%; transform: rotate(-10deg); background: radial-gradient(circle at 45% 45%, #fff 0%, #38bdf8 48%, #0284c7 100%); box-shadow: 0 0 8px #38bdf8, 0 0 14px rgba(56,189,248,0.8); transition: all 0.15s ease; }
-  .eye-dot:last-child { border-radius: 15% 75% 15% 75%; transform: rotate(10deg); }
-  .top-eyes-btn.active { opacity: 1; border-color: #f97316; background: radial-gradient(circle at 50% 80%, rgba(234,88,12,0.55), rgba(15,23,42,0.92)); animation: fireAura 0.28s infinite alternate ease-in-out; }
-  .top-eyes-btn.active .eye-dot { background: radial-gradient(circle at 50% 50%, #fef08a 0%, #f97316 55%, #dc2626 100%); box-shadow: 0 0 10px #fde047, 0 -4px 16px #f97316, 0 -8px 24px #ef4444; transform: rotate(-14deg) scale(1.15); }
-  .top-eyes-btn.active .eye-dot:last-child { transform: rotate(14deg) scale(1.15); }
+  .top-eyes-btn { width: 78px; height: 30px; border-radius: 999px; background: rgba(9,13,22,0.82); border: 1px solid rgba(56,189,248,0.5); display: flex; align-items: center; justify-content: center; gap: 10px; user-select: none; touch-action: none; opacity: 0.9; transition: all 0.15s ease; }
+  .eye-dot { width: 19px; height: 9px; border-radius: 92% 6% 88% 10%; transform: rotate(-18deg); background: radial-gradient(circle at 45% 45%, #fff 0%, #38bdf8 45%, #0284c7 100%); box-shadow: 0 0 10px #38bdf8, 0 0 18px rgba(56,189,248,0.85); transition: all 0.15s ease; }
+  .eye-dot:last-child { border-radius: 6% 92% 10% 88%; transform: rotate(18deg); }
+  .top-eyes-btn.active { opacity: 1; border-color: #f97316; background: radial-gradient(circle at 50% 80%, rgba(234,88,12,0.6), rgba(15,23,42,0.95)); animation: fireAura 0.28s infinite alternate ease-in-out; }
+  .top-eyes-btn.active .eye-dot { background: radial-gradient(circle at 50% 50%, #fef08a 0%, #f97316 55%, #dc2626 100%); box-shadow: 0 0 12px #fde047, 0 -5px 18px #f97316, 0 -10px 28px #ef4444; transform: rotate(-22deg) scale(1.18); }
+  .top-eyes-btn.active .eye-dot:last-child { transform: rotate(22deg) scale(1.18); }
   @keyframes fireAura {
     0% { box-shadow: 0 0 12px #f97316, 0 -4px 18px rgba(239,68,68,0.85), 0 -8px 26px rgba(250,204,21,0.5); }
     100% { box-shadow: 0 0 18px #fb923c, 0 -7px 24px rgba(239,68,68,1), 0 -12px 34px rgba(250,204,21,0.75); }
@@ -52,8 +52,7 @@
   .num-mode-row { display: flex; gap: 5px; flex-shrink: 0; }
   .qw-mode-btn { flex: 1; height: 28px; border-radius: 8px; border: 1px solid #1e293b; background: #0f172a; color: #94a3b8; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
   .qw-mode-btn.active { background: #172554; border-color: #3b82f6; color: #93c5fd; }
-  .calc-disp { display: none; height: 36px; border-radius: 9px; background: #020617; border: 1px solid #334155; padding: 0 10px; align-items: center; justify-content: space-between; font-size: 0.95rem; font-weight: 700; color: #7dd3fc; flex-shrink: 0; }
-  .calc-disp.show { display: flex; }
+  .calc-disp { display: flex; height: 36px; border-radius: 9px; background: #020617; border: 1px solid #334155; padding: 0 10px; align-items: center; justify-content: space-between; font-size: 0.95rem; font-weight: 700; color: #7dd3fc; flex-shrink: 0; }
   .num-top-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex-shrink: 0; }
   .num-grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .n-key { border-radius: 12px; border: 1px solid #1e293b; background: #0f172a; color: #f8fafc; font-size: 1.08rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
@@ -75,7 +74,7 @@
   .qw-key { flex: 1; height: 42px; border-radius: 8px; border: 1px solid #1e293b; background: #0f172a; color: #f8fafc; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .qw-key.wide { flex: 1.5; background: #1e293b; font-size: 0.76rem; }
   .qw-key.space { flex: 4.2; font-size: 0.75rem; color: #94a3b8; }
-  .qw-key:active { background: #1e293b; transform: scale(0.95); }
+  .qw-key:active, .qw-key.key-flash { background: #0284c7 !important; border-color: #7dd3fc !important; color: #fff !important; box-shadow: 0 0 10px rgba(56,189,248,0.65); transform: scale(0.93); }
 
   /* Gamepad */
   .gp-wrap { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
@@ -94,8 +93,8 @@
   .gp-sys { padding: 8px 18px; border-radius: 999px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-size: 0.74rem; font-weight: 700; }
 
   /* Bottom Tab Bar */
-  .tab-bar { height: 52px; border-top: 1px solid #1e293b; background: #05080f; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 6px; gap: 4px; flex-shrink: 0; }
-  .tab-btn { border: none; border-radius: 11px; background: transparent; color: #64748b; font-size: 0.68rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .tab-bar { height: 52px; border-top: 1px solid #1e293b; background: #05080f; display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px 4px; gap: 3px; flex-shrink: 0; }
+  .tab-btn { border: none; border-radius: 11px; background: transparent; color: #64748b; font-size: 0.64rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .tab-btn .ico { font-size: 1rem; }
   .tab-btn.active { background: #0f172a; color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); }
 
@@ -110,7 +109,7 @@
 </style>
 </head>
 <body>
-<div class="app-shell" id="app-shell">
+<div class="app-shell tabs-hidden" id="app-shell">
   <header class="app-hdr">
     <div class="hdr-left">
       <button class="pill-btn" onclick="location.href='index.html'" title="Về Launcher">🏠</button>
@@ -128,18 +127,36 @@
     </div>
   </header>
 
-  <div class="tab-vis-cfg" id="tab-vis-cfg">
-    <label><input type="checkbox" checked onchange="setTabVis('p-tp', this.checked)" /> Trackpad</label>
-    <label><input type="checkbox" checked onchange="setTabVis('p-num', this.checked)" /> Phím số</label>
-    <label><input type="checkbox" checked onchange="setTabVis('p-qw', this.checked)" /> QWERTY</label>
-    <label><input type="checkbox" checked onchange="setTabVis('p-gp', this.checked)" /> Gamepad</label>
-    <label style="color:#7dd3fc;"><input type="checkbox" checked onchange="document.getElementById('app-shell').classList.toggle('tabs-hidden', !this.checked)" /> Thanh đáy</label>
+  <div class="tab-vis-cfg" id="tab-vis-cfg" style="flex-direction:column;align-items:stretch;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+      <label><input type="checkbox" checked onchange="setTabVis('p-tp', this.checked)" /> Trackpad</label>
+      <label><input type="checkbox" checked onchange="setTabVis('p-num', this.checked)" /> Phím số</label>
+      <label><input type="checkbox" checked onchange="setTabVis('p-qw', this.checked)" /> QWERTY</label>
+      <label><input type="checkbox" checked onchange="setTabVis('p-gp', this.checked)" /> Gamepad</label>
+      <label><input type="checkbox" checked onchange="setTabVis('p-chat', this.checked)" /> Chat</label>
+      <label style="color:#7dd3fc;"><input type="checkbox" onchange="document.getElementById('app-shell').classList.toggle('tabs-hidden', !this.checked)" /> Thanh đáy</label>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #1e293b;padding-top:5px;">
+      <span style="color:#94a3b8;font-weight:700;">Hàng phím QWERTY:</span>
+      <div style="display:flex;gap:3px;">
+        <button class="qw-mod" style="height:22px;" onclick="setFnRows(0)">0</button>
+        <button class="qw-mod" style="height:22px;" onclick="setFnRows(1)">1</button>
+        <button class="qw-mod" style="height:22px;" onclick="setFnRows(2)">2</button>
+        <button class="qw-mod" style="height:22px;background:#0284c7;color:#fff;" onclick="setFnRows(3)">3</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:4px;">
+      <select id="fn-slot-sel" style="height:24px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid #334155;font-size:0.68rem;"></select>
+      <input id="fn-val-inp" type="text" placeholder="Đổi phím/tổ hợp (VD: Ctrl+C, F5)" style="flex:1;height:24px;border-radius:6px;background:#020617;color:#f8fafc;border:1px solid #334155;padding:0 6px;font-size:0.68rem;" />
+      <button class="qw-send-btn" style="height:24px;padding:0 8px;font-size:0.68rem;" onclick="saveFnSlot()">Lưu</button>
+    </div>
   </div>
 
   <main class="app-body">
     <!-- TAB 1: TRACKPAD -->
     <section class="tab-panel active" id="p-tp">
       <div class="tp-pad" id="tp-pad">
+        <button class="pill-btn" id="btn-tp-mic" onclick="toggleLiteVoice(this)" style="position:absolute;top:10px;right:34px;z-index:5;">🎤 Nói</button>
         <div class="tp-scroll-strip" id="tp-scroll-strip"><span>▲</span><span>↕</span><span>▼</span></div>
         <div style="pointer-events:none;text-align:center;line-height:1.5;">
           <strong>Trackpad Lite 60Hz</strong><br />1 ngón: Rê &amp; Chạm · 2 ngón: Cuộn / Chuột phải
@@ -152,41 +169,41 @@
       </div>
     </section>
 
-    <!-- TAB 2: NUMPAD + MÁY TÍNH -->
+    <!-- TAB 2: NUMPAD + MÁY TÍNH CAD (CHUẨN MẪU) -->
     <section class="tab-panel" id="p-num">
-      <div class="num-mode-row">
-        <button class="qw-mode-btn active" id="btn-num-pad" onclick="setNumMode('numpad')">🔢 Numpad</button>
-        <button class="qw-mode-btn" id="btn-num-calc" onclick="setNumMode('calc')">🧮 Máy tính</button>
+      <div id="calc-disp" onclick="toggleNumMode()" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;min-height:68px;border-radius:14px;background:#071121;border:1px solid #1e3a5f;padding:7px 12px;flex-shrink:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;">
+          <span id="calc-mode-title" style="color:#38bdf8;font-weight:800;">🧮 MÁY TÍNH CAD</span>
+          <span id="calc-mode-hint" style="color:#7dd3fc;">Chạm đây → Numpad ⇄</span>
+        </div>
+        <div style="text-align:right;line-height:1.15;">
+          <div id="calc-expr" style="font-size:0.78rem;color:#94a3b8;">0</div>
+          <div id="calc-res" style="font-size:1.3rem;font-weight:800;color:#38bdf8;">= 0</div>
+        </div>
       </div>
-      <div class="calc-disp" id="calc-disp">
-        <span id="calc-expr" style="font-size:0.75rem;color:#94a3b8;">0</span>
-        <span id="calc-res">0</span>
-      </div>
-      <div class="num-top-actions">
-        <button class="n-key fn" onclick="numPress('esc')">Esc</button>
-        <button class="n-key fn" onclick="numPress('tab')">Tab</button>
-        <button class="n-key fn" onclick="numPress('ctrl+z')">Ctrl+Z</button>
-        <button class="n-key fn" onclick="numPress('backspace')">⌫ Xóa</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:6px;flex-shrink:0;">
+        <button class="n-key fn" style="border-radius:999px;height:34px;" onclick="numPress('esc')">ESC</button>
+        <button class="n-key fn" style="border-radius:999px;height:34px;" onclick="numPress('tab')">TAB</button>
+        <button class="n-key fn" style="border-radius:999px;height:34px;" onclick="numPress('backspace')">⌫</button>
       </div>
       <div class="num-grid">
-        <button class="n-key op" onclick="numPress('/')">/</button>
-        <button class="n-key op" onclick="numPress('*')">*</button>
+        <button class="n-key fn" style="height:auto;background:#334155;color:#fff;" onclick="numPress('clear')">C</button>
+        <button class="n-key op" onclick="numPress('/')">÷</button>
+        <button class="n-key op" onclick="numPress('*')">×</button>
         <button class="n-key op" onclick="numPress('-')">−</button>
-        <button class="n-key op" onclick="numPress('+')">+</button>
         <button class="n-key" onclick="numPress('7')">7</button>
         <button class="n-key" onclick="numPress('8')">8</button>
         <button class="n-key" onclick="numPress('9')">9</button>
-        <button class="n-key op" onclick="numPress('=')">=</button>
+        <button class="n-key op" style="grid-row:span 2;" onclick="numPress('+')">+</button>
         <button class="n-key" onclick="numPress('4')">4</button>
         <button class="n-key" onclick="numPress('5')">5</button>
         <button class="n-key" onclick="numPress('6')">6</button>
-        <button class="n-key enter" onclick="numPress('enter')">↵</button>
         <button class="n-key" onclick="numPress('1')">1</button>
         <button class="n-key" onclick="numPress('2')">2</button>
         <button class="n-key" onclick="numPress('3')">3</button>
+        <button class="n-key enter" style="background:#10b981;border-color:#34d399;color:#022c22;font-size:0.86rem;" onclick="numPress('enter')">ENTER ↵</button>
         <button class="n-key zero" onclick="numPress('0')">0</button>
         <button class="n-key" onclick="numPress('.')">.</button>
-        <button class="n-key op" onclick="numPress('space')">Space</button>
       </div>
     </section>
 
@@ -196,23 +213,8 @@
         <input type="text" class="qw-input" id="qw-input" placeholder="Gõ chữ / lệnh tại đây..." />
         <button class="qw-mod" id="btn-qw-mode" onclick="cycleQwMode(this)" style="background:#172554;border-color:#3b82f6;color:#93c5fd;">⚡</button>
         <button class="qw-mod" id="btn-qw-glide" onclick="toggleGlide(this)" style="background:#0c4a6e;border-color:#38bdf8;color:#7dd3fc;">🖱️</button>
-        <button class="qw-mod" onclick="toggleFnCfg()">⚙️</button>
+        <button class="qw-mod" id="btn-qw-mic" onclick="toggleLiteVoice(this)" title="Nhập bằng giọng nói">🎤</button>
         <button class="qw-send-btn" onclick="sendQwBuf()">Gửi</button>
-      </div>
-      <div id="qw-fn-cfg" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;font-size:0.7rem;gap:5px;flex-direction:column;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span>Số hàng phím:</span>
-          <div style="display:flex;gap:4px;">
-            <button class="qw-mod" style="height:22px;" onclick="setFnRows(0)">Ẩn</button>
-            <button class="qw-mod" style="height:22px;" onclick="setFnRows(1)">1 hàng</button>
-            <button class="qw-mod" style="height:22px;background:#0284c7;color:#fff;" onclick="setFnRows(2)">2 hàng</button>
-          </div>
-        </div>
-        <div style="display:flex;gap:4px;">
-          <select id="fn-slot-sel" style="height:24px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid #334155;font-size:0.68rem;"></select>
-          <input id="fn-val-inp" type="text" placeholder="VD: Ctrl+C, F5" style="flex:1;height:24px;border-radius:6px;background:#020617;color:#f8fafc;border:1px solid #334155;padding:0 6px;font-size:0.68rem;" />
-          <button class="qw-send-btn" style="height:24px;padding:0 8px;font-size:0.68rem;" onclick="saveFnSlot()">Lưu</button>
-        </div>
       </div>
       <div class="qw-fn-grid" id="qw-fn-grid">
         <button class="qw-mod" onclick="sendKey('esc')">Esc</button>
@@ -227,9 +229,24 @@
         <button class="qw-mod" onclick="sendKey('up')">▲</button>
         <button class="qw-mod" onclick="sendKey('down')">▼</button>
         <button class="qw-mod" onclick="sendKey('right')">▶</button>
+        <button class="qw-mod" onclick="sendKey('ctrl+c')">Copy</button>
+        <button class="qw-mod" onclick="sendKey('ctrl+v')">Paste</button>
+        <button class="qw-mod" onclick="sendKey('ctrl+z')">Undo</button>
+        <button class="qw-mod" onclick="sendKey('ctrl+s')">Save</button>
+        <button class="qw-mod" onclick="sendKey('alt+tab')">SwApp</button>
+        <button class="qw-mod" onclick="sendKey('f5')">F5</button>
       </div>
       <div class="qw-status" id="qw-status">⚡ Gõ lên luôn · 🖱️ Lướt phím = Di chuột</div>
-      <div class="qw-board" id="qw-board">
+      <div id="qw-suggest-bar" style="display:flex;gap:4px;height:26px;align-items:center;flex-shrink:0;">
+        <button class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest(this.textContent)">ok</button>
+        <button class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest(this.textContent)">xong</button>
+        <button class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest(this.textContent)">anh</button>
+        <button class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest(this.textContent)">cảm ơn</button>
+      </div>
+      <div id="qw-glide-pad" style="flex:1;min-height:28px;border-radius:10px;background:#020617;border:1px dashed rgba(56,189,248,0.28);display:flex;align-items:center;justify-content:center;font-size:0.68rem;color:#64748b;user-select:none;touch-action:none;">
+        🖱️ Vùng đen di chuột · Chạm = Click trái
+      </div>
+      <div class="qw-board" id="qw-board" style="flex:0 0 auto;">
         <div class="qw-row"><button class="qw-key">Q</button><button class="qw-key">W</button><button class="qw-key">E</button><button class="qw-key">R</button><button class="qw-key">T</button><button class="qw-key">Y</button><button class="qw-key">U</button><button class="qw-key">I</button><button class="qw-key">O</button><button class="qw-key">P</button></div>
         <div class="qw-row" style="padding:0 12px;"><button class="qw-key">A</button><button class="qw-key">S</button><button class="qw-key">D</button><button class="qw-key">F</button><button class="qw-key">G</button><button class="qw-key">H</button><button class="qw-key">J</button><button class="qw-key">K</button><button class="qw-key">L</button></div>
         <div class="qw-row"><button class="qw-key wide">⇧</button><button class="qw-key">Z</button><button class="qw-key">X</button><button class="qw-key">C</button><button class="qw-key">V</button><button class="qw-key">B</button><button class="qw-key">N</button><button class="qw-key">M</button><button class="qw-key wide">⌫</button></div>
@@ -262,6 +279,18 @@
         </div>
       </div>
     </section>
+    <!-- TAB 5: CHAT & GỬI FILE -->
+    <section class="tab-panel" id="p-chat">
+      <div id="chat-list" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:6px;background:#020617;border:1px solid #1e293b;border-radius:12px;font-size:0.76rem;">
+        <div style="color:#64748b;text-align:center;margin:auto;">💬 Nhắn tin &amp; gửi ảnh/file trực tiếp với PC</div>
+      </div>
+      <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+        <input type="file" id="chat-file-inp" style="display:none;" onchange="uploadLiteFile(this)" />
+        <button class="qw-mod" onclick="document.getElementById('chat-file-inp').click()" style="height:34px;padding:0 10px;font-size:0.9rem;">📎</button>
+        <input type="text" id="chat-inp" placeholder="Nhắn tin / dán link..." style="flex:1;height:34px;border-radius:9px;border:1px solid #334155;background:#020617;color:#f8fafc;padding:0 9px;font-size:0.78rem;outline:none;" />
+        <button class="qw-send-btn" onclick="sendLiteChat()" style="height:34px;padding:0 12px;">Gửi</button>
+      </div>
+    </section>
   </main>
 
   <nav class="tab-bar">
@@ -269,6 +298,7 @@
     <button class="tab-btn" onclick="openTab('p-num', this)"><span class="ico">🔢</span>Phím số</button>
     <button class="tab-btn" onclick="openTab('p-qw', this)"><span class="ico">⌨️</span>QWERTY</button>
     <button class="tab-btn" onclick="openTab('p-gp', this)"><span class="ico">🎮</span>Gamepad</button>
+    <button class="tab-btn" onclick="openTab('p-chat', this)"><span class="ico">💬</span>Chat</button>
   </nav>
 </div>
 
@@ -348,20 +378,28 @@
   }
 
   // Numpad & Calc
-  let numMode = "numpad", calcStr = "";
-  window.setNumMode = (m) => {
-    numMode = m;
-    document.getElementById("btn-num-pad")?.classList.toggle("active", m === "numpad");
-    document.getElementById("btn-num-calc")?.classList.toggle("active", m === "calc");
-    document.getElementById("calc-disp")?.classList.toggle("show", m === "calc");
+  let numMode = "calc", calcStr = "";
+  window.toggleNumMode = () => {
+    numMode = (numMode === "calc") ? "numpad" : "calc";
+    const isCalc = numMode === "calc";
+    const t = document.getElementById("calc-mode-title");
+    const h = document.getElementById("calc-mode-hint");
+    if (t) t.textContent = isCalc ? "🧮 MÁY TÍNH CAD" : "🔢 NUMPAD";
+    if (h) h.textContent = isCalc ? "Chạm đây → Numpad ⇄" : "Chạm đây → Máy tính ⇄";
   };
   window.numPress = (k) => {
     if (numMode === "numpad") {
+      if (k === "clear") { calcStr = ""; document.getElementById("calc-expr").textContent = "0"; document.getElementById("calc-res").textContent = "= 0"; return; }
       if (k.length === 1 && !"+-*/=.".includes(k)) window.sendText(k);
       else window.sendKey(k);
+      if (k === "esc" || k === "enter") calcStr = "";
+      else if (k === "backspace") calcStr = calcStr.slice(0, -1);
+      else if (k.length === 1) calcStr = (calcStr + k).slice(-18);
+      document.getElementById("calc-expr").textContent = calcStr || "0";
+      document.getElementById("calc-res").textContent = "= " + (calcStr || "0");
       return;
     }
-    if (k === "esc") calcStr = "";
+    if (k === "esc" || k === "clear") calcStr = "";
     else if (k === "backspace") calcStr = calcStr.slice(0, -1);
     else if (k === "enter") {
       const res = document.getElementById("calc-res")?.textContent || "";
@@ -377,7 +415,96 @@
     } catch (_) {}
   };
 
-  // QWERTY + Glide
+  // Native iOS Voice (MTSpeech) + Web Speech fallback
+  let voiceActive = false;
+  window.toggleLiteVoice = async (btn) => {
+    const st = document.getElementById("qw-status");
+    const mtSpeech = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MTSpeech;
+    if (voiceActive) {
+      voiceActive = false;
+      document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = ""; b.style.color = ""; });
+      if (mtSpeech && mtSpeech.stop) { try { await mtSpeech.stop(); } catch (_) {} }
+      if (st) st.textContent = "⏹ Đã dừng thu âm";
+      return;
+    }
+    voiceActive = true;
+    document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = "#dc2626"; b.style.color = "#fff"; });
+    if (st) st.textContent = "🎤 Đang nghe (Nói tiếng Việt)...";
+    if (mtSpeech && mtSpeech.start) {
+      try {
+        if (!window._mtSpeechBound && mtSpeech.addListener) {
+          window._mtSpeechBound = true;
+          mtSpeech.addListener("speechResult", (ev) => {
+            if (ev && ev.isFinal && ev.text) {
+              window.sendText(ev.text + " ");
+              if (st) st.textContent = `🎤 Đã gửi: "${ev.text}"`;
+            }
+          });
+        }
+        await mtSpeech.start({ lang: "vi-VN" });
+      } catch (err) {
+        voiceActive = false;
+        if (st) st.textContent = "⚠️ Chưa cấp quyền Mic/Speech";
+      }
+    } else if (window.webkitSpeechRecognition) {
+      const rec = new window.webkitSpeechRecognition();
+      rec.lang = "vi-VN";
+      rec.onresult = (e) => {
+        const txt = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : "";
+        if (txt) { window.sendText(txt + " "); if (st) st.textContent = `🎤 Đã gửi: "${txt}"`; }
+      };
+      rec.onend = () => { voiceActive = false; document.querySelectorAll("#btn-tp-mic, #btn-qw-mic").forEach(b => { b.style.background = ""; b.style.color = ""; }); };
+      rec.start();
+    }
+  };
+
+  // Native iOS keyboard input (#qw-input) direct sync
+  const qwInpEl = document.getElementById("qw-input");
+  if (qwInpEl) {
+    let lastVal = "";
+    qwInpEl.addEventListener("input", () => {
+      const v = qwInpEl.value || "";
+      if (qwMode === "instant") {
+        if (v.length > lastVal.length) window.sendText(v.slice(lastVal.length));
+        else if (v.length < lastVal.length) for (let i = 0; i < (lastVal.length - v.length); i++) window.sendKey("backspace");
+        lastVal = v;
+      } else if (qwMode === "space" && v.endsWith(" ")) {
+        window.sendText(v);
+        qwInpEl.value = "";
+        lastVal = "";
+      }
+      updateSuggest(v.split(/\s+/).pop() || "");
+    });
+    qwInpEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); window.sendQwBuf(); lastVal = ""; }
+    });
+  }
+
+  // QWERTY + Glide + Word Suggest
+  const SUGGEST_DICT = ["anh","em","ok","xong","chào","gửi","kiểm tra","cảm ơn","được","không","có","làm","file","line","trim","offset","move","copy","mirror","rotate","scale","dim","zoom","extents","enter","save"];
+  let qwSuggestBuf = "";
+  function updateSuggest(word) {
+    const bar = document.getElementById("qw-suggest-bar");
+    if (!bar) return;
+    const w = String(word || "").toLowerCase().trim();
+    const matches = w ? SUGGEST_DICT.filter(x => x.startsWith(w) || x.includes(w)).slice(0, 4) : ["ok", "xong", "anh", "cảm ơn"];
+    const list = matches.length ? matches : [w || "ok", "xong", "được", "không"];
+    bar.innerHTML = list.map(s => `<button class="qw-mod" style="flex:1;height:24px;font-size:0.7rem;" onclick="applySuggest('${s}')">${s}</button>`).join("");
+  }
+  window.applySuggest = (word) => {
+    const inp = document.getElementById("qw-input");
+    if (qwMode === "instant") {
+      if (qwSuggestBuf) for (let i = 0; i < qwSuggestBuf.length; i++) window.sendKey("backspace");
+      window.sendText(word + " ");
+      qwSuggestBuf = "";
+      updateSuggest("");
+    } else if (inp) {
+      const parts = inp.value.split(/\s+/);
+      parts[parts.length - 1] = word;
+      inp.value = parts.join(" ") + " ";
+      updateSuggest("");
+    }
+  };
   let glideOn = true, qwMode = "instant";
   window.cycleQwMode = (btn) => {
     const order = ["instant", "space", "send"];
@@ -404,7 +531,8 @@
   window.setFnRows = (n) => {
     const g = document.getElementById("qw-fn-grid");
     g.style.display = n === 0 ? "none" : "grid";
-    g.querySelectorAll("button").forEach((b, i) => { b.style.display = (n === 1 && i >= 6) ? "none" : ""; });
+    const maxK = n * 6;
+    g.querySelectorAll("button").forEach((b, i) => { b.style.display = (i >= maxK) ? "none" : ""; });
   };
   function syncFnSlotSelect() {
     const sel = document.getElementById("fn-slot-sel");
@@ -427,7 +555,10 @@
   const board = document.getElementById("qw-board");
   if (board) {
     let pDown = null;
-    board.addEventListener("pointerdown", (e) => { pDown = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, key: e.target.textContent || "" }; });
+    board.addEventListener("pointerdown", (e) => {
+      const btnEl = e.target && e.target.closest ? e.target.closest(".qw-key") : null;
+      pDown = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, key: btnEl ? (btnEl.textContent || "") : "", el: btnEl };
+    });
     board.addEventListener("pointermove", (e) => {
       if (!pDown || !glideOn) return;
       if (Math.hypot(e.clientX - pDown.x, e.clientY - pDown.y) > 8) pDown.moved = true;
@@ -438,22 +569,80 @@
     });
     board.addEventListener("pointerup", () => {
       if (pDown && !pDown.moved && pDown.key) {
+        if (pDown.el) {
+          const el = pDown.el;
+          el.classList.add("key-flash");
+          setTimeout(() => el.classList.remove("key-flash"), 140);
+        }
         const k = pDown.key, inp = document.getElementById("qw-input");
         if (qwMode === "instant") {
-          if (k === "⌫") window.sendKey("backspace");
-          else if (k === "↵") window.sendKey("enter");
-          else if (k === "Space") window.sendKey("space");
-          else if (k.length === 1) window.sendText(k.toLowerCase());
+          if (k === "⌫") { window.sendKey("backspace"); qwSuggestBuf = qwSuggestBuf.slice(0, -1); updateSuggest(qwSuggestBuf); }
+          else if (k === "↵") { window.sendKey("enter"); qwSuggestBuf = ""; updateSuggest(""); }
+          else if (k === "Space") { window.sendKey("space"); qwSuggestBuf = ""; updateSuggest(""); }
+          else if (k.length === 1) { window.sendText(k.toLowerCase()); qwSuggestBuf = (qwSuggestBuf + k.toLowerCase()).slice(-12); updateSuggest(qwSuggestBuf); }
         } else if (inp) {
           if (k === "⌫") inp.value = inp.value.slice(0, -1);
           else if (k === "↵") window.sendQwBuf();
           else if (k === "Space") { if (qwMode === "space") { window.sendText(inp.value + " "); inp.value = ""; } else inp.value += " "; }
           else if (k.length === 1) inp.value += k.toLowerCase();
+          updateSuggest((inp.value || "").split(/\s+/).pop() || "");
         }
       }
       pDown = null;
     });
   }
+
+  // Black Glide Pad between Suggest Bar and QWERTY
+  const qwGlidePad = document.getElementById("qw-glide-pad");
+  if (qwGlidePad) {
+    let gp = null;
+    qwGlidePad.addEventListener("pointerdown", (e) => { e.preventDefault(); gp = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }; });
+    qwGlidePad.addEventListener("pointermove", (e) => {
+      if (!gp) return;
+      if (Math.hypot(e.clientX - gp.x, e.clientY - gp.y) > 5) gp.moved = true;
+      if (gp.moved) {
+        window.sendBinary(1, (e.clientX - gp.lx) * 1.6, (e.clientY - gp.ly) * 1.6);
+        gp.lx = e.clientX; gp.ly = e.clientY;
+      }
+    });
+    qwGlidePad.addEventListener("pointerup", () => { if (gp && !gp.moved) window.sendJson({ type: "left_click" }); gp = null; });
+    qwGlidePad.addEventListener("pointercancel", () => { gp = null; });
+  }
+
+  // Chat & File Upload
+  function appendChatBubble(sender, text, isMe) {
+    const list = document.getElementById("chat-list");
+    if (!list) return;
+    const div = document.createElement("div");
+    div.style.cssText = isMe
+      ? "align-self:flex-end;background:#0c4a6e;border:1px solid #0284c7;padding:6px 9px;border-radius:10px;max-width:85%;color:#fff;"
+      : "align-self:flex-start;background:#0f172a;border:1px solid #334155;padding:6px 9px;border-radius:10px;max-width:85%;";
+    div.innerHTML = `<div style="font-size:0.65rem;color:${isMe ? "#bae6fd" : "#38bdf8"};font-weight:700;">${sender}</div><div>${text}</div>`;
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+  }
+  window.sendLiteChat = async () => {
+    const inp = document.getElementById("chat-inp");
+    const txt = (inp && inp.value || "").trim();
+    if (!txt || !pcOrigin) return;
+    inp.value = "";
+    appendChatBubble("📱 iPhone 7", txt, true);
+    try {
+      await fetch(`${pcOrigin}/api/transfer/note`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: txt, copy: true, scope: "group" }) });
+    } catch (_) {}
+  };
+  window.uploadLiteFile = async (inp) => {
+    const f = inp && inp.files && inp.files[0];
+    if (!f || !pcOrigin) return;
+    appendChatBubble("📱 iPhone 7", `📎 Đang gửi: ${f.name}...`, true);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await fetch(`${pcOrigin}/api/transfer/upload`, { method: "POST", body: fd });
+      if (r.ok) appendChatBubble("📱 iPhone 7", `✅ Đã gửi: ${f.name}`, true);
+    } catch (_) {}
+    inp.value = "";
+  };
 
   // Tabs + Fiery Cyber-Eyes Radial Switcher
   const TAB_ORDER = [
@@ -461,6 +650,7 @@
     { id: "p-num", label: "🔢 Phím số", visible: true },
     { id: "p-qw", label: "⌨️ QWERTY", visible: true },
     { id: "p-gp", label: "🎮 Gamepad", visible: true },
+    { id: "p-chat", label: "💬 Chat", visible: true },
   ];
   window.openTab = (id, btn) => {
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
