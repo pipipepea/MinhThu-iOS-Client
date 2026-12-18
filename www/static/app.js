@@ -11416,6 +11416,7 @@
     })();
     let mirrorSoloPadOpen = false;
     let mirrorSoloKbOpen = false;
+    let mirrorCtrlKbOpen = true;
     let mirrorDisplayHudTimer = 0;
     let mirrorSuggestedRole = '';
     let mirrorHintDismissed = false;
@@ -11463,10 +11464,11 @@
         const kbDock = document.getElementById('mirror-kb-dock');
         const btnPad = document.getElementById('btn-mirror-pad-toggle');
         const btnKb = document.getElementById('btn-mirror-kb-toggle');
+        const btnCtrlKb = document.getElementById('btn-mirror-ctrl-kb');
         if (ctrlDeck) ctrlDeck.style.display = (mirrorRole === 'controller') ? 'flex' : 'none';
         if (mirrorRole === 'controller') {
             if (miniDock) miniDock.style.display = 'none';
-            if (kbDock) kbDock.style.display = 'flex';
+            if (kbDock) kbDock.style.display = mirrorCtrlKbOpen ? 'flex' : 'none';
         } else if (mirrorRole === 'display') {
             if (miniDock) miniDock.style.display = 'none';
             if (kbDock) kbDock.style.display = 'none';
@@ -11476,6 +11478,7 @@
         }
         if (btnPad) btnPad.classList.toggle('active-on', mirrorSoloPadOpen && mirrorRole === 'solo');
         if (btnKb) btnKb.classList.toggle('active-on', mirrorSoloKbOpen && mirrorRole === 'solo');
+        if (btnCtrlKb) btnCtrlKb.classList.toggle('active-on', mirrorCtrlKbOpen && mirrorRole === 'controller');
     }
 
     function pingMirrorDisplayHud() {
@@ -11494,9 +11497,11 @@
         const r = (nextRole === 'display' || nextRole === 'controller') ? nextRole : 'solo';
         const prev = mirrorRole;
         mirrorRole = r;
-        try {
-            if (typeof localStorage !== 'undefined') localStorage.setItem(MIRROR_ROLE_KEY, r);
-        } catch (_) {}
+        if (!(opts && opts.skipPersist)) {
+            try {
+                if (typeof localStorage !== 'undefined') localStorage.setItem(MIRROR_ROLE_KEY, r);
+            } catch (_) {}
+        }
 
         const wrapEl = document.getElementById('mirror-wrap');
         if (wrapEl) {
@@ -11515,7 +11520,7 @@
 
         if (r === 'controller') {
             deactivateMirrorSubscription();
-            if (mirrorPill) mirrorPill.textContent = '🖱️⌨️ Chuột & Phím (0% Video)';
+            if (mirrorPill) mirrorPill.textContent = '0% Video';
         } else if (isMirrorTabActive() && isConnected) {
             activateMirrorSubscription();
         }
@@ -11592,7 +11597,7 @@
             if (mirrorTabBtn) mirrorTabBtn.classList.add('mirror-tab-offloaded');
             if (mirrorRole !== 'controller') {
                 mirrorAutoAssignedController = true;
-                setMirrorRole('controller', { silent: true });
+                setMirrorRole('controller', { silent: true, skipPersist: true });
             } else {
                 deactivateMirrorSubscription();
             }
@@ -11606,14 +11611,14 @@
                     remotePill.type = 'button';
                     remotePill.id = 'mt-remote-display-pill';
                     remotePill.className = 'mt-remote-display-pill';
-                    remotePill.title = 'Tablet đang chiếu Menu PC · Bấm để hiện lại tab Menu PC trên ĐT';
+                    remotePill.title = 'Tablet đang chiếu Menu PC · Bấm để bật lại Menu PC Phản chiếu';
                     remotePill.addEventListener('click', (e) => {
                         e.stopPropagation();
                         mirrorTabManuallyRestored = true;
                         mirrorAutoOffloaded = false;
                         document.querySelector('.tab-btn[data-tab="tab-mirror"]')?.classList.remove('mirror-tab-offloaded');
                         if (remotePill) remotePill.style.display = 'none';
-                        if (mirrorAutoAssignedController) {
+                        if (mirrorAutoAssignedController || mirrorRole === 'controller') {
                             mirrorAutoAssignedController = false;
                             setMirrorRole('solo', { silent: true });
                         }
@@ -11626,7 +11631,7 @@
                 }
             }
             if (remotePill) {
-                remotePill.textContent = `🖥️ ${displays[0].name || 'Tablet'}`;
+                remotePill.textContent = `🖥️ ${displays[0].name || 'Tablet'} · Phản chiếu lại`;
                 remotePill.style.display = 'inline-flex';
             }
         } else {
@@ -11638,7 +11643,7 @@
                 }
                 if (mirrorAutoAssignedController && mirrorRole === 'controller') {
                     mirrorAutoAssignedController = false;
-                    setMirrorRole('solo', { silent: true });
+                    setMirrorRole('solo', { silent: true, skipPersist: true });
                 }
             }
             if (remotePill && !remoteDisplayActive) remotePill.style.display = 'none';
@@ -13201,6 +13206,19 @@
         if (mirrorRole === 'display') pingMirrorDisplayHud();
     });
     document.getElementById('btn-mirror-ctrl-pick-win')?.addEventListener('click', openMirrorWindowModal);
+    document.getElementById('btn-mirror-ctrl-kb')?.addEventListener('click', () => {
+        if (mirrorRole !== 'controller') setMirrorRole('controller', { silent: true });
+        mirrorCtrlKbOpen = !mirrorCtrlKbOpen;
+        syncMirrorSoloDocksVisibility();
+        haptic(10);
+        if (mirrorCtrlKbOpen) {
+            setTimeout(() => { try { document.getElementById('mirror-kb-input')?.focus(); } catch (_) {} }, 50);
+        }
+    });
+    document.getElementById('btn-mirror-ctrl-back-mirror')?.addEventListener('click', () => {
+        setMirrorRole('solo');
+        haptic(14);
+    });
 
     function attachMirrorTrackpad(padEl, scrollStripEl, getSensFn) {
         if (!padEl) return;
@@ -13368,6 +13386,14 @@
     }
 
     const mirrorSensSlider = document.getElementById('mirror-ctrl-sens');
+    const mirrorSensValEl = document.getElementById('mirror-ctrl-sens-val');
+    if (mirrorSensSlider) {
+        const syncSensLbl = () => {
+            if (mirrorSensValEl) mirrorSensValEl.textContent = `${Number(mirrorSensSlider.value || 1.5).toFixed(1)}×`;
+        };
+        syncSensLbl();
+        mirrorSensSlider.addEventListener('input', syncSensLbl);
+    }
     attachMirrorTrackpad(
         document.getElementById('mirror-ctrl-pad'),
         document.getElementById('mirror-ctrl-scroll'),
