@@ -14,6 +14,7 @@ unless project.targets.any? { |t| t.name == 'MinhThuShare' }
       'PRODUCT_BUNDLE_IDENTIFIER' => parent.fetch('PRODUCT_BUNDLE_IDENTIFIER') + '.share',
       'INFOPLIST_FILE' => 'ShareExtension/Info.plist',
       'SWIFT_VERSION' => '5.0',
+      'PRODUCT_NAME' => 'MinhThuShare',
       'TARGETED_DEVICE_FAMILY' => '1,2',
       'SKIP_INSTALL' => 'YES',
       'APPLICATION_EXTENSION_API_ONLY' => 'YES',
