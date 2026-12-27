@@ -6,6 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>MinhThu 3D Mouse · iOS Client</title>
   <link rel="stylesheet" href="./launcher.css" />
+  <link rel="stylesheet" href="./modern.css" />
 </head>
 <body>
   <!-- OLED Splash Screen with App Logo -->
@@ -40,6 +41,7 @@
           <h1>MinhThu 3D</h1>
         </div>
         <div class="hdr-actions">
+          <button id="open-settings" type="button" class="btn-icon" aria-label="Cài đặt">⚙</button>
           <button id="btn-hdr-qr" type="button" class="btn-icon" title="Quét mã QR kết nối PC" aria-label="Quét mã QR">📷</button>
           <button id="btn-hdr-add" type="button" class="btn-icon btn-icon-accent" title="Thêm máy tính PC" aria-label="Thêm PC">➕</button>
           <button id="btn-refresh-all" type="button" class="btn-icon" title="Dò lại máy tính" aria-label="Dò lại">↻</button>
@@ -62,7 +64,7 @@
         </label>
       </div>
 
-      <div class="hdr-hint">Chọn máy để kết nối · Dùng nút Sửa để đổi địa chỉ</div>
+      <div class="hdr-hint">KHÔNG GIAN LÀM VIỆC</div>
     </header>
 
     <!-- Auto-Connect Banner -->
@@ -76,6 +78,8 @@
 
     <!-- Inner Scrollable PC Grid Area -->
     <section class="grid-scroll-area" aria-label="Danh sách máy tính">
+      <div class="welcome"><span>ĐIỀU KHIỂN TRONG TẦM TAY</span><h2>Kết nối. Chạm.<br>Sáng tạo.</h2><p>Chọn máy tính để bắt đầu phiên làm việc của bạn.</p><div class="quick-actions"><button type="button" data-launch="btn-hdr-qr">▣ Quét QR</button><button type="button" data-launch="btn-hdr-add">＋ Thêm máy tính</button></div></div>
+      <h2 class="devices-title">Máy tính của bạn</h2>
       <div id="pc-list" class="pc-grid"></div>
     </section>
 
@@ -179,6 +183,8 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+  <dialog id="settings-panel" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">Cài đặt</h2><button type="button" id="close-settings" aria-label="Đóng cài đặt">✕</button></div><p>Cá nhân hóa không gian làm việc</p><label>Giao diện<select id="appearance"><option value="dark">Tối · Midnight</option><option value="light">Sáng · Cloud</option></select></label><label><span>Chữ lớn, dễ đọc</span><input type="checkbox" id="large-type"></label><label><span>Giảm chuyển động</span><input type="checkbox" id="less-motion"></label><button type="button" data-launch="btn-open-standby-offline">◷ Màn hình chờ & đồng hồ</button><button type="button" data-launch="btn-hdr-about">ⓘ Thông tin ứng dụng</button><p>Cài đặt được lưu trên thiết bị này.</p></dialog>
   <script src="network.js"></script><script src="./launcher.js"></script>
+  <script src="modern.js"></script>
 </body>
 </html>

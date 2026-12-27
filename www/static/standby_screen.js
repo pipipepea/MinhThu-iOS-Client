@@ -830,6 +830,12 @@
                     <button type="button" class="mt-sb-icon-btn" data-cust-close="1">✓ Xong</button>
                 </div>
                 <div>
+                    <div class="mt-sb-cust-sec">Tự động mở màn hình chờ</div>
+                    <label><input type="checkbox" data-cust-enabled ${c.enabled ? 'checked' : ''}> Bật tự động khi không thao tác</label>
+                    <label>Thời gian chờ
+                        <select data-cust-idle>${[30,60,90,120,180,240].map(sec => `<option value="${sec}" ${Number(c.idleTimeoutSec) === sec ? 'selected' : ''}>${sec} giây</option>`).join('')}</select>
+                    </label>
+                    <p>Tắt tự động vẫn cho phép mở thủ công bằng nút mặt trăng.</p>
                     <div class="mt-sb-cust-sec">Kiểu đồng hồ</div>
                     <div class="mt-sb-chip-row">${CLOCK_CHOICES.map(([k, lbl]) =>
                         `<button type="button" class="mt-sb-chip${(c.clockStyle || "htc_flip") === k ? " active" : ""}" data-cust-clock="${k}">${lbl}</button>`
@@ -867,6 +873,14 @@
                 </div>
             `;
 
+            customizerEl.querySelector('[data-cust-enabled]').addEventListener('change', e => {
+                patchConfigLocal({ enabled: e.target.checked }, onConfigPatch);
+                mobileOverlayCtrl?.resetIdleTimer?.();
+            });
+            customizerEl.querySelector('[data-cust-idle]').addEventListener('change', e => {
+                patchConfigLocal({ idleTimeoutSec: Number(e.target.value) }, onConfigPatch);
+                mobileOverlayCtrl?.resetIdleTimer?.();
+            });
             const closeBtn = customizerEl.querySelector("[data-cust-close]");
             if (closeBtn) closeBtn.addEventListener("click", () => {
                 customizerEl.hidden = true;

@@ -30,6 +30,11 @@ jobs:
           npm install
           npx cap sync ios
 
+      - name: Integrate iOS Share Extension
+        run: |
+          gem install xcodeproj --no-document --user-install
+          ruby ios/add_share_extension.rb
+
       - name: Build unsigned Release archive (SPM or CocoaPods)
         run: |
           if [ -f "ios/App/Podfile" ]; then
