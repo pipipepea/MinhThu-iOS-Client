@@ -5,34 +5,72 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>3D Mouse Touchpad Pro — CAD Controller</title>
-    <style>
-      #mirror-pc-cursor, #mirror-vcursor {
-        width: 16px !important; height: 16px !important;
-        transform: none !important; margin: 0 !important;
-        background: transparent !important; border: 0 !important;
-        border-radius: 0 !important; box-shadow: none !important;
-        filter: none !important; pointer-events: none !important;
-      }
-      #mirror-pc-cursor svg, #mirror-vcursor .mvc-ring, #mirror-vcursor .mvc-dot { display: none !important; }
-      #mirror-pc-cursor::after, #mirror-vcursor::after {
-        content: ''; position: absolute; left: 0; top: 0;
-        width: 12px; height: 12px; box-sizing: border-box;
-        border-top: 2px solid #7de9ff; border-left: 2px solid #7de9ff;
-        filter: drop-shadow(0 0 2px #38bdf8);
-      }
-    </style>
-    <link rel="stylesheet" href="static/app.css?v=111">
+    <link rel="stylesheet" href="static/app.css?v=112">
     <link rel="stylesheet" href="static/standby_screen.css?v=10">
     <link rel="stylesheet" href="tools.css">
 </head>
 <body class="theme-inventor">
+    <!-- BỘ ICON SVG SẮC NÉT (dùng chung qua thẻ use trỏ tới symbol ic-ten) -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="mt-sprite" aria-hidden="true" focusable="false">
+        <symbol id="ic-trackpad" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7.5v4.5"/><circle cx="12" cy="14.2" r="1.3"/><path d="M7.5 19h9"/></symbol>
+        <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></symbol>
+        <symbol id="ic-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
+        <symbol id="ic-monitor" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13.5" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+        <symbol id="ic-gamepad" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 3.6l1 4.4a3 3 0 0 1-5.2 2.5L16 16H8l-1.6 1.5A3 3 0 0 1 1.2 15l1-4.4A5 5 0 0 1 7 7z"/><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></symbol>
+        <symbol id="ic-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+        <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+        <symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="ic-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></symbol>
+        <symbol id="ic-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+        <symbol id="ic-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5-5 2.2 2.2-5z"/></symbol>
+        <symbol id="ic-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0"/><path d="M12 17v4M8.5 21h7"/></symbol>
+        <symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+        <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.8 6.8 0 0 0 10 10z"/></symbol>
+        <symbol id="ic-zap" viewBox="0 0 24 24"><path d="M13 2 4 13.5h7L10 22l9-11.5h-7z"/></symbol>
+        <symbol id="ic-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-11.8 7L3.5 20l1.6-4.9A8 8 0 1 1 20.5 11.5z"/><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01"/></symbol>
+        <symbol id="ic-paperclip" viewBox="0 0 24 24"><path d="M21 11.2 12 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+        <symbol id="ic-device" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+        <symbol id="ic-mouse" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v7M6 9.5h12"/></symbol>
+        <symbol id="ic-touch" viewBox="0 0 24 24"><path d="M9 11V5a1.8 1.8 0 0 1 3.6 0v5"/><path d="M12.6 10V8.8a1.8 1.8 0 0 1 3.6 0V11"/><path d="M16.2 11v-.7a1.8 1.8 0 0 1 3.6 0v4.2a7 7 0 0 1-7 7h-1.6c-2.2 0-3.6-.8-4.8-2.2l-3-3.5a1.8 1.8 0 0 1 2.7-2.4L9 14.5"/></symbol>
+        <symbol id="ic-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8"/></symbol>
+        <symbol id="ic-pad" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v6M9 11h6"/></symbol>
+        <symbol id="ic-crop" viewBox="0 0 24 24"><path d="M6 2.5V16a2 2 0 0 0 2 2h13.5"/><path d="M2.5 6H16a2 2 0 0 1 2 2v13.5"/></symbol>
+        <symbol id="ic-magnet" viewBox="0 0 24 24"><path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4z"/><path d="M5 8h4M15 8h4"/></symbol>
+        <symbol id="ic-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 8v5M8 10.5h5"/></symbol>
+        <symbol id="ic-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+        <symbol id="ic-collapse" viewBox="0 0 24 24"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></symbol>
+        <symbol id="ic-window" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M2.5 9h19M6 6.5h.01M8.5 6.5h.01"/></symbol>
+        <symbol id="ic-film" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2.5 9H7M2.5 15H7M17 9h4.5M17 15h4.5"/></symbol>
+        <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="m19 14.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/><path d="m5 15 .6 1.6 1.6.6-1.6.6L5 19.4l-.6-1.6-1.6-.6 1.6-.6z"/></symbol>
+        <symbol id="ic-gem" viewBox="0 0 24 24"><path d="M6 3.5h12l4 6-10 11-10-11z"/><path d="M2 9.5h20M9 3.5l-1.5 6L12 20.5l4.5-11-1.5-6"/></symbol>
+        <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+        <symbol id="ic-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+        <symbol id="ic-undo" viewBox="0 0 24 24"><path d="M8 5 3.5 9.5 8 14"/><path d="M3.5 9.5H14a6 6 0 0 1 0 12h-2"/></symbol>
+        <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L21 15"/><path d="M21 20v-5h-5"/></symbol>
+        <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 8.5 12 3.5l5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+        <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11.5l5 5 5-5"/><path d="M4 19v.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5V19"/></symbol>
+        <symbol id="ic-send" viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/></symbol>
+        <symbol id="ic-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></symbol>
+        <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+        <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></symbol>
+        <symbol id="ic-back" viewBox="0 0 24 24"><path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/></symbol>
+        <symbol id="ic-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="ic-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+        <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10z"/><path d="M12 13.5V21"/></symbol>
+        <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+        <symbol id="ic-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
+        <symbol id="ic-file" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></symbol>
+        <symbol id="ic-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M7 8h4"/></symbol>
+        <symbol id="ic-panel-left" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></symbol>
+    </svg>
     <canvas id="ui-fx-canvas" aria-hidden="true"></canvas>
-    <button type="button" id="floating-land-bars-btn" aria-label="Hiện hoặc ẩn thanh Tab và Header (giữ 5 giây mở Cài đặt)" title="Chạm: Hiện / Ẩn thanh Tab &amp; Header · Giữ 5s: Mở Cài đặt" aria-pressed="false">☰</button>
-    <button type="button" id="floating-rotate-lock-btn" aria-label="Chọn hướng xoay màn hình (Dọc / +90° / -90°)" title="Chạm: Chọn Dọc / +90° / -90° · Giữ 0.5s: Đảo nhanh 180°" aria-pressed="false" aria-expanded="false">🔄</button>
+    <button type="button" id="floating-land-bars-btn" aria-label="Hiện hoặc ẩn thanh Tab và Header (giữ 5 giây mở Cài đặt)" title="Chạm: Hiện / Ẩn thanh Tab &amp; Header · Giữ 5s: Mở Cài đặt" aria-pressed="false"><svg class="mt-ic" aria-hidden="true"><use href="#ic-menu"></use></svg></button>
+    <button type="button" id="floating-rotate-lock-btn" aria-label="Chọn hướng xoay màn hình (Dọc / +90° / -90°)" title="Chạm: Chọn Dọc / +90° / -90° · Giữ 0.5s: Đảo nhanh 180°" aria-pressed="false" aria-expanded="false"><svg class="mt-ic" aria-hidden="true"><use href="#ic-rotate"></use></svg></button>
     <div id="rotate-mode-popover" class="rotate-mode-popover" role="menu" aria-label="Chọn hướng xoay màn hình" hidden>
-        <button type="button" class="rot-opt-btn active" id="btn-rot-portrait" data-rot-angle="0" role="menuitem">📱 Dọc</button>
-        <button type="button" class="rot-opt-btn" id="btn-rot-plus90" data-rot-angle="90" role="menuitem">↻ +90°</button>
-        <button type="button" class="rot-opt-btn" id="btn-rot-minus90" data-rot-angle="270" role="menuitem">↺ -90°</button>
+        <button type="button" class="rot-opt-btn active" id="btn-rot-portrait" data-rot-angle="0" role="menuitem"><svg class="mt-ic" aria-hidden="true"><use href="#ic-device"></use></svg> Dọc</button>
+        <button type="button" class="rot-opt-btn" id="btn-rot-plus90" data-rot-angle="90" role="menuitem"><svg class="mt-ic" aria-hidden="true"><use href="#ic-rotate"></use></svg> +90°</button>
+        <button type="button" class="rot-opt-btn" id="btn-rot-minus90" data-rot-angle="270" role="menuitem"><svg class="mt-ic rot-mirror" aria-hidden="true"><use href="#ic-rotate"></use></svg> -90°</button>
     </div>
 
     <!-- HEADER BAR -->
@@ -54,16 +92,14 @@
 
         <span id="studio-custom-badge"></span>
         <button class="icon-btn sensor-perm-btn" id="btn-header-sensor-perm" type="button" aria-label="Cấp quyền truy cập cảm biến" title="Cấp quyền cảm biến con quay (Gyro)">
-            <span>🧭</span><span>Cảm biến</span>
+            <svg class="mt-ic" aria-hidden="true"><use href="#ic-compass"></use></svg><span class="sensor-perm-lbl">Cảm biến</span>
         </button>
-        <button class="icon-btn" id="btn-header-voice" type="button" aria-label="Nói tiếng Việt hoặc Lệnh CAD (Mic)" title="Mic nhanh (Native iOS / Voice CAD)">🎙️</button>
-        <button class="icon-btn" id="btn-toggle-surface-style" aria-label="Đổi giao diện Sáng / Cyber Glass" title="Đổi giao diện Sáng / Cyber Glass">☀️</button>
-        <button class="icon-btn" id="btn-header-standby" type="button" aria-label="Mở Màn hình chờ thông minh" title="Màn hình chờ: Đồng hồ, Thời tiết, Giá vàng VN &amp; Nhắc lịch">🌙</button>
-        <button class="icon-btn" id="btn-header-rotate-lock" type="button" aria-label="Chọn hướng xoay màn hình (Dọc / +90° / -90°)" title="Chọn hướng xoay màn hình: Dọc / +90° / -90° (khóa cứng chống tự xoay)" aria-pressed="false" aria-expanded="false">🔄</button>
-        <button class="icon-btn" id="btn-phone-upload" aria-label="Trao đổi ảnh & file LAN" title="Gửi & Nhận Ảnh / File qua LAN" style="position:relative">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-            </svg>
+        <button class="icon-btn" id="btn-header-voice" type="button" aria-label="Nói tiếng Việt hoặc Lệnh CAD (Mic)" title="Mic nhanh (Native iOS / Voice CAD)"><svg class="mt-ic" aria-hidden="true"><use href="#ic-mic"></use></svg></button>
+        <button class="icon-btn" id="btn-toggle-surface-style" aria-label="Đổi giao diện Sáng / Cyber Glass" title="Đổi giao diện Sáng / Cyber Glass"><svg class="mt-ic" aria-hidden="true"><use href="#ic-sun"></use></svg></button>
+        <button class="icon-btn" id="btn-header-standby" type="button" aria-label="Mở Màn hình chờ thông minh" title="Màn hình chờ: Đồng hồ, Thời tiết, Giá vàng VN &amp; Nhắc lịch"><svg class="mt-ic" aria-hidden="true"><use href="#ic-moon"></use></svg></button>
+        <button class="icon-btn" id="btn-header-rotate-lock" type="button" aria-label="Chọn hướng xoay màn hình (Dọc / +90° / -90°)" title="Chọn hướng xoay màn hình: Dọc / +90° / -90° (khóa cứng chống tự xoay)" aria-pressed="false" aria-expanded="false"><svg class="mt-ic" aria-hidden="true"><use href="#ic-rotate"></use></svg></button>
+        <button class="icon-btn" id="btn-phone-upload" aria-label="Chat & trao đổi ảnh, file LAN" title="Chat &amp; Gửi / Nhận Ảnh, File qua LAN (trang toàn màn hình)" style="position:relative">
+            <svg class="mt-ic" aria-hidden="true"><use href="#ic-chat"></use></svg>
             <span id="phone-transfer-badge" class="transfer-badge" hidden></span>
         </button>
         <input type="file" id="phone-upload-input" multiple style="display:none" />
@@ -72,44 +108,27 @@
     <!-- SEGMENTED TABS (Trackpad mặc định, bỏ tab Nhập liệu vì đã tích hợp vào Trackpad) -->
     <nav class="tab-bar">
         <button class="tab-btn active" data-tab="tab-trackpad">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
-                <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M6 21h12"/><path d="M12 17v4"/>
-            </svg>
+            <svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-trackpad"></use></svg>
             Trackpad
         </button>
         <button class="tab-btn" data-tab="tab-orbit">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
-                <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
-            </svg>
+            <svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-globe"></use></svg>
             3D Orbit
         </button>
         <button class="tab-btn" data-tab="tab-quickpad">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
-                <rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="4" height="5" rx="1"/>
-                <rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="4" height="5" rx="1"/>
-                <rect x="3" y="17" width="5" height="4" rx="1"/><rect x="10" y="17" width="5" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/>
-            </svg>
+            <svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-grid"></use></svg>
             Lệnh Nhanh
         </button>
         <button class="tab-btn" data-tab="tab-mirror" id="btn-tab-mirror">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
-                <rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><circle cx="12" cy="11" r="2.2"/>
-            </svg>
+            <svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-monitor"></use></svg>
             Menu PC<span class="tab-cmd-dot" id="mirror-cmd-dot"></span>
         </button>
         <button class="tab-btn" data-tab="tab-gamepad" id="btn-tab-gamepad">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="6" width="20" height="12" rx="4"/>
-                <path d="M6 12h4M8 10v4"/>
-                <circle cx="15.5" cy="11" r="1"/><circle cx="18" cy="13" r="1"/>
-            </svg>
+            <svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-gamepad"></use></svg>
             Tay cầm
         </button>
         <button class="tab-btn" data-tab="tab-drawpad" id="btn-tab-drawpad">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 20h9"/>
-                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-            </svg>
+            <svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-pen"></use></svg>
             Bảng vẽ
         </button>
         <button class="tab-btn" data-tab="tab-pro3d" hidden style="display:none">Pro3D · 6DoF</button>
@@ -790,48 +809,48 @@
                     <div class="mirror-status-box">
                         <span class="mirror-live-dot" id="mirror-live-dot" aria-hidden="true"></span>
                         <div class="mirror-pill" id="mirror-status-pill">Đang chờ khung hình...</div>
-                        <span class="mirror-combo-badge" id="mirror-combo-badge" style="display:none">🔗 Ghép đôi</span>
+                        <span class="mirror-combo-badge" id="mirror-combo-badge" style="display:none"><svg class="mt-ic" aria-hidden="true"><use href="#ic-sparkles"></use></svg> Ghép đôi</span>
                     </div>
                     <div class="mirror-role-seg" id="mirror-role-seg" role="group" aria-label="Vai trò thiết bị Menu PC">
-                        <button type="button" class="mirror-role-btn active" id="btn-mirror-role-solo" data-mirror-role="solo" title="Vừa xem màn vừa chạm/điều khiển">📱 2-in-1</button>
-                        <button type="button" class="mirror-role-btn" id="btn-mirror-role-display" data-mirror-role="display" title="Dùng máy này (Tablet) chỉ để phản chiếu màn hình PC sắc nét">🖥️ Màn chiếu</button>
-                        <button type="button" class="mirror-role-btn" id="btn-mirror-role-controller" data-mirror-role="controller" title="Dùng điện thoại làm Chuột &amp; Bàn phím điều khiển (không tốn băng thông video)">🖱️⌨️ Chuột+Phím</button>
+                        <button type="button" class="mirror-role-btn active" id="btn-mirror-role-solo" data-mirror-role="solo" title="Vừa xem màn vừa chạm/điều khiển"><svg class="mt-ic" aria-hidden="true"><use href="#ic-device"></use></svg> 2-in-1</button>
+                        <button type="button" class="mirror-role-btn" id="btn-mirror-role-display" data-mirror-role="display" title="Dùng máy này (Tablet) chỉ để phản chiếu màn hình PC sắc nét"><svg class="mt-ic" aria-hidden="true"><use href="#ic-monitor"></use></svg> Màn chiếu</button>
+                        <button type="button" class="mirror-role-btn" id="btn-mirror-role-controller" data-mirror-role="controller" title="Dùng điện thoại làm Chuột &amp; Bàn phím điều khiển (không tốn băng thông video)"><svg class="mt-ic" aria-hidden="true"><use href="#ic-mouse"></use></svg> Chuột+Phím</button>
                     </div>
                     <div class="mirror-top-actions">
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-mode" title="Đổi nguồn vùng phản chiếu">Tự động</button>
-                        <button type="button" class="mirror-chip-btn accent" id="btn-mirror-pick-win" title="Chọn màn hình hoặc cửa sổ PC">🪟 Cửa sổ</button>
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-quality" title="Đổi chế độ tốc độ &amp; độ nét: ⚡ 60FPS / 🎬 H.264 / ✨ HD / 💎 PNG">⚡ 60FPS</button>
-                        <button type="button" class="mirror-chip-btn active-on" id="btn-mirror-adaptive" title="Tự cân bằng FPS, độ phân giải và bitrate H.264 theo đường truyền">⚙ Auto</button>
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-pad-toggle" title="Bật/tắt bàn di chuột nổi ngay dưới khung hình">🖱️ Pad</button>
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-kb-toggle" title="Bật/tắt bàn phím &amp; phím tắt ngay tại đây">⌨️ Phím</button>
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-top" title="Kéo chọn 1 vùng con của cửa sổ đang ghim">✂️</button>
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-anchor" title="Bắt vùng quanh vị trí chuột đang đặt trên PC">🧲</button>
-                        <button type="button" class="mirror-chip-btn" id="btn-mirror-zoom" title="Phóng to khung hình">1×</button>
-                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-immersive" title="Mở rộng tối đa vùng nhìn">⛶</button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-mode" title="Đổi nguồn vùng phản chiếu"><svg class="mt-ic" aria-hidden="true"><use href="#ic-sparkles"></use></svg><span>Tự động</span></button>
+                        <button type="button" class="mirror-chip-btn accent" id="btn-mirror-pick-win" title="Chọn màn hình hoặc cửa sổ PC"><svg class="mt-ic" aria-hidden="true"><use href="#ic-window"></use></svg><span>Cửa sổ</span></button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-quality" title="Đổi chế độ tốc độ &amp; độ nét: 60FPS / H.264 / HD / PNG"><svg class="mt-ic" aria-hidden="true"><use href="#ic-zap"></use></svg><span>60FPS</span></button>
+                        <button type="button" class="mirror-chip-btn active-on" id="btn-mirror-adaptive" title="Tự cân bằng FPS, độ phân giải và bitrate H.264 theo đường truyền"><svg class="mt-ic" aria-hidden="true"><use href="#ic-sliders"></use></svg><span>Auto</span></button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-pad-toggle" title="Bật/tắt bàn di chuột nổi ngay dưới khung hình"><svg class="mt-ic" aria-hidden="true"><use href="#ic-pad"></use></svg><span>Pad</span></button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-kb-toggle" title="Bật/tắt bàn phím &amp; phím tắt ngay tại đây"><svg class="mt-ic" aria-hidden="true"><use href="#ic-keyboard"></use></svg><span>Phím</span></button>
+                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-crop-top" title="Kéo chọn 1 vùng con của cửa sổ đang ghim"><svg class="mt-ic" aria-hidden="true"><use href="#ic-crop"></use></svg></button>
+                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-anchor" title="Bắt vùng quanh vị trí chuột đang đặt trên PC"><svg class="mt-ic" aria-hidden="true"><use href="#ic-magnet"></use></svg></button>
+                        <button type="button" class="mirror-chip-btn" id="btn-mirror-zoom" title="Phóng to khung hình"><svg class="mt-ic" aria-hidden="true"><use href="#ic-zoom"></use></svg><span>1×</span></button>
+                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-immersive" title="Mở rộng tối đa vùng nhìn"><svg class="mt-ic" aria-hidden="true"><use href="#ic-expand"></use></svg></button>
                     </div>
                 </div>
 
                 <div class="mirror-combo-hint" id="mirror-combo-hint" style="display:none">
-                    <span id="mirror-combo-hint-txt">🔗 Phát hiện thiết bị ghép đôi</span>
+                    <span id="mirror-combo-hint-txt"><svg class="mt-ic" aria-hidden="true"><use href="#ic-sparkles"></use></svg> Phát hiện thiết bị ghép đôi</span>
                     <div style="display:flex;gap:6px;align-items:center">
                         <button type="button" class="mirror-chip-btn accent" id="btn-mirror-combo-accept">Chuyển ngay</button>
-                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-combo-dismiss" title="Ẩn gợi ý">✕</button>
+                        <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-combo-dismiss" title="Ẩn gợi ý"><svg class="mt-ic" aria-hidden="true"><use href="#ic-x"></use></svg></button>
                     </div>
                 </div>
 
                 <div class="mirror-crop-banner" id="mirror-crop-banner" style="display:none">
-                    <span>✂️ Kéo tay trên ảnh để chọn vùng muốn cắt</span>
+                    <span><svg class="mt-ic" aria-hidden="true"><use href="#ic-crop"></use></svg> Kéo tay trên ảnh để chọn vùng muốn cắt</span>
                     <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-cancel">Hủy</button>
                 </div>
 
                 <div class="mirror-scroll" id="mirror-scroll">
-                    <button type="button" class="mirror-float-exit" id="btn-mirror-exit-immersive" title="Hiện lại thanh công cụ">↙ Thoát gọn</button>
+                    <button type="button" class="mirror-float-exit" id="btn-mirror-exit-immersive" title="Hiện lại thanh công cụ"><svg class="mt-ic" aria-hidden="true"><use href="#ic-collapse"></use></svg> Thoát gọn</button>
                     <div class="mirror-display-hud" id="mirror-display-hud">
                         <span class="mdh-dot"></span>
                         <span id="mirror-display-hud-txt">🖥️ Chế độ Màn chiếu · Sẵn sàng ghép Chuột ĐT</span>
-                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-win" title="Đổi màn / cửa sổ">🪟</button>
-                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-qual" title="Đổi tốc độ / H.264">⚡</button>
-                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-exit" style="width:auto;padding:0 9px;font-size:0.68rem;" title="Thoát chế độ Màn chiếu về 2-in-1">↩ Thoát Màn chiếu</button>
+                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-win" title="Đổi màn / cửa sổ"><svg class="mt-ic" aria-hidden="true"><use href="#ic-window"></use></svg></button>
+                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-qual" title="Đổi tốc độ / H.264"><svg class="mt-ic" aria-hidden="true"><use href="#ic-zap"></use></svg></button>
+                        <button type="button" class="mirror-hud-btn" id="btn-mirror-display-exit" style="width:auto;padding:0 9px;font-size:0.68rem;" title="Thoát chế độ Màn chiếu về 2-in-1"><svg class="mt-ic" aria-hidden="true"><use href="#ic-back"></use></svg> Thoát Màn chiếu</button>
                     </div>
                     <div id="mirror-stage">
                         <img id="mirror-img" alt="Mini-Toolbar trên PC" style="display:none" draggable="false">
@@ -863,18 +882,18 @@
                             <div class="mirror-empty-title">Phản chiếu &amp; Điều khiển PC</div>
                             <div class="mirror-empty-sub">Xem màn hình tốc độ cao 60 FPS / H.264 hoặc ghép đôi: Tablet làm màn chiếu · Điện thoại làm Chuột &amp; Phím.</div>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
-                                <button type="button" class="mirror-empty-cta" id="btn-mirror-empty-win">🪟 Chọn Màn / Cửa sổ</button>
-                                <button type="button" class="mirror-empty-cta secondary" id="btn-mirror-empty-anchor">🧲 Quét quanh chuột</button>
+                                <button type="button" class="mirror-empty-cta" id="btn-mirror-empty-win"><svg class="mt-ic" aria-hidden="true"><use href="#ic-window"></use></svg> Chọn Màn / Cửa sổ</button>
+                                <button type="button" class="mirror-empty-cta secondary" id="btn-mirror-empty-anchor"><svg class="mt-ic" aria-hidden="true"><use href="#ic-magnet"></use></svg> Quét quanh chuột</button>
                             </div>
                         </div>
                     </div>
                     <div class="mirror-cam-hud collapsed" id="mirror-cam-hud">
                         <div class="mirror-cam-hud-tray" id="mirror-cam-hud-tray">
-                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-win" title="Chọn / Ghim cửa sổ PC">⊞</button>
-                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-zout" title="Thu nhỏ">−</button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-win" title="Chọn / Ghim cửa sổ PC"><svg class="mt-ic" aria-hidden="true"><use href="#ic-window"></use></svg></button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-zout" title="Thu nhỏ"><svg class="mt-ic" aria-hidden="true"><use href="#ic-minus"></use></svg></button>
                             <button type="button" class="mirror-hud-btn zoom-lbl" id="btn-mirror-hud-zoom" title="Đặt lại / Phóng nhanh 1× ↔ 2×">1×</button>
-                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-zin" title="Phóng to">+</button>
-                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-lock" title="Khóa khung hình để chạm nhanh không bị trượt">📌</button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-zin" title="Phóng to"><svg class="mt-ic" aria-hidden="true"><use href="#ic-plus"></use></svg></button>
+                            <button type="button" class="mirror-hud-btn" id="btn-mirror-hud-lock" title="Khóa khung hình để chạm nhanh không bị trượt"><svg class="mt-ic" aria-hidden="true"><use href="#ic-pin"></use></svg></button>
                         </div>
                         <button type="button" class="mirror-hud-btn mirror-hud-toggle" id="btn-mirror-hud-toggle" title="Mở / Thu gọn thanh Zoom & Cửa sổ" aria-expanded="false">1×</button>
                     </div>
@@ -885,7 +904,7 @@
                     <div class="mirror-ctrl-banner">
                         <div class="mirror-ctrl-partner">
                             <span class="mc-pulse"></span>
-                            <span id="mirror-ctrl-partner-txt">🖱️⌨️ Đang điều khiển PC (0% băng thông Video)</span>
+                            <span id="mirror-ctrl-partner-txt"><svg class="mt-ic" aria-hidden="true"><use href="#ic-mouse"></use></svg> Đang điều khiển PC (0% băng thông Video)</span>
                         </div>
                         <div class="mirror-ctrl-tools">
                             <label class="mirror-sens-lbl" title="Độ nhạy chuột">
@@ -893,15 +912,15 @@
                                 <input type="range" id="mirror-ctrl-sens" min="0.6" max="3.0" step="0.1" value="1.5">
                                 <span class="mirror-sens-readout" id="mirror-ctrl-sens-val">1.5×</span>
                             </label>
-                            <button type="button" class="mirror-chip-btn" id="btn-mirror-ctrl-pick-win" title="Đổi màn hình / cửa sổ đang chiếu">🪟 Cửa sổ</button>
-                            <button type="button" class="mirror-chip-btn active-on" id="btn-mirror-ctrl-kb" title="Bật / Tắt khay Bàn phím &amp; Phím tắt ngay tại đây">⌨️ Phím</button>
-                            <button type="button" class="mirror-chip-btn accent cta-back-mirror" id="btn-mirror-ctrl-back-mirror" title="Quay lại chế độ Phản chiếu (2-in-1)">📺 Bật Phản chiếu</button>
+                            <button type="button" class="mirror-chip-btn" id="btn-mirror-ctrl-pick-win" title="Đổi màn hình / cửa sổ đang chiếu"><svg class="mt-ic" aria-hidden="true"><use href="#ic-window"></use></svg><span>Cửa sổ</span></button>
+                            <button type="button" class="mirror-chip-btn active-on" id="btn-mirror-ctrl-kb" title="Bật / Tắt khay Bàn phím &amp; Phím tắt ngay tại đây"><svg class="mt-ic" aria-hidden="true"><use href="#ic-keyboard"></use></svg><span>Phím</span></button>
+                            <button type="button" class="mirror-chip-btn accent cta-back-mirror" id="btn-mirror-ctrl-back-mirror" title="Quay lại chế độ Phản chiếu (2-in-1)"><svg class="mt-ic" aria-hidden="true"><use href="#ic-monitor"></use></svg><span>Bật Phản chiếu</span></button>
                         </div>
                     </div>
                     <div class="mirror-ctrl-pad-wrap">
                         <div class="mirror-ctrl-pad" id="mirror-ctrl-pad">
                             <div class="mirror-ctrl-pad-hint">
-                                <div class="mcp-title">🖱️ Bàn di Chuột Tốc độ Cao</div>
+                                <div class="mcp-title"><svg class="mt-ic" aria-hidden="true"><use href="#ic-touch"></use></svg> Bàn di Chuột Tốc độ Cao</div>
                                 <div class="mcp-sub">1 ngón: Di chuột / Chạm = Click · Chạm đúp giữ = Kéo<br>2 ngón: Cuộn trang / Chạm 2 ngón = Chuột phải</div>
                             </div>
                         </div>
@@ -921,7 +940,7 @@
                 <!-- COMPACT MINI-TRACKPAD DRAWER (FOR 2-IN-1 SINGLE DEVICE MODE) -->
                 <div class="mirror-mini-pad-dock" id="mirror-mini-pad-dock" style="display:none">
                     <div class="mirror-mini-pad-surface" id="mirror-mini-pad">
-                        <span>🖱️ Vuốt di chuột trên màn PC · Chạm = Click · 2 ngón = Cuộn/Phải</span>
+                        <span><svg class="mt-ic" aria-hidden="true"><use href="#ic-touch"></use></svg> Vuốt di chuột trên màn PC · Chạm = Click · 2 ngón = Cuộn/Phải</span>
                     </div>
                     <div class="mirror-mini-pad-btns">
                         <button type="button" class="mirror-mbtn" id="btn-mmini-lmb">Trái</button>
@@ -934,10 +953,10 @@
                 <div class="mirror-kb-dock" id="mirror-kb-dock" style="display:none">
                     <div class="mkb-input-row">
                         <input type="text" class="mkb-input" id="mirror-kb-input" placeholder="Gõ chữ gửi sang PC (Tiếng Việt / Lệnh CAD)..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-                        <button type="button" class="mkb-act accent" id="btn-mkb-send" title="Gửi chữ sang PC">↵</button>
-                        <button type="button" class="mkb-act" id="btn-mkb-bksp" title="Xóa lùi (Backspace)">⌫</button>
-                        <button type="button" class="mkb-act" id="btn-mkb-voice" title="Nhập bằng giọng nói">🎤</button>
-                        <button type="button" class="mkb-act" id="btn-mkb-hw" title="Mở bàn phím CAD/PC đầy đủ">⌨️</button>
+                        <button type="button" class="mkb-act accent" id="btn-mkb-send" title="Gửi chữ sang PC"><svg class="mt-ic" aria-hidden="true"><use href="#ic-send"></use></svg></button>
+                        <button type="button" class="mkb-act" id="btn-mkb-bksp" title="Xóa lùi (Backspace)"><svg class="mt-ic" aria-hidden="true"><use href="#ic-back"></use></svg></button>
+                        <button type="button" class="mkb-act" id="btn-mkb-voice" title="Nhập bằng giọng nói"><svg class="mt-ic" aria-hidden="true"><use href="#ic-mic"></use></svg></button>
+                        <button type="button" class="mkb-act" id="btn-mkb-hw" title="Mở bàn phím CAD/PC đầy đủ"><svg class="mt-ic" aria-hidden="true"><use href="#ic-keyboard"></use></svg></button>
                     </div>
                     <div class="mkb-keys-row">
                         <button type="button" class="mkb-key mkb-mod" data-mkb-mod="ctrl">Ctrl</button>
@@ -970,15 +989,15 @@
                     <div class="mirror-win-sheet">
                         <div class="mirror-win-hdr">
                             <div>
-                                <div class="mirror-win-title">🪟 Chọn Màn hình / Cửa sổ PC</div>
+                                <div class="mirror-win-title"><svg class="mt-ic" aria-hidden="true"><use href="#ic-window"></use></svg> Chọn Màn hình / Cửa sổ PC</div>
                                 <div class="mirror-win-sub">Chạm Màn hình để xem kiểu RustDesk hoặc Ghim 1 cửa sổ chạy nền xuyên lớp</div>
                             </div>
-                            <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-win-close">✕</button>
+                            <button type="button" class="mirror-chip-btn icon-only" id="btn-mirror-win-close"><svg class="mt-ic" aria-hidden="true"><use href="#ic-x"></use></svg></button>
                         </div>
                         <div class="mirror-win-tools">
-                            <button type="button" class="mirror-chip-btn accent" id="btn-mirror-win-refresh">🔄 Làm mới DS</button>
-                            <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-mode">✂️ Cắt 1 vùng cửa sổ</button>
-                            <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-reset">↺ Xem toàn cửa sổ</button>
+                            <button type="button" class="mirror-chip-btn accent" id="btn-mirror-win-refresh"><svg class="mt-ic" aria-hidden="true"><use href="#ic-refresh"></use></svg><span>Làm mới DS</span></button>
+                            <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-mode"><svg class="mt-ic" aria-hidden="true"><use href="#ic-crop"></use></svg><span>Cắt 1 vùng cửa sổ</span></button>
+                            <button type="button" class="mirror-chip-btn" id="btn-mirror-crop-reset"><svg class="mt-ic" aria-hidden="true"><use href="#ic-undo"></use></svg><span>Xem toàn cửa sổ</span></button>
                         </div>
                         <div class="mirror-mon-list" id="mirror-mon-list"></div>
                         <div class="mirror-win-list" id="mirror-win-list">
@@ -989,8 +1008,8 @@
 
                 <div class="mirror-bottom-bar" id="mirror-bottom-bar">
                     <div class="mirror-seg" role="group" aria-label="Kiểu điều khiển Menu PC">
-                        <button type="button" class="mirror-mini-btn active" id="btn-m-mode-mouse" title="Kiểu Chuột RustDesk: Vuốt di chuột · Chạm = Click · Chạm đúp giữ = Kéo · 2 ngón = Cuộn/Phải">🖱️ Chuột</button>
-                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-touch" title="Kiểu Chạm thẳng: Chạm đâu bấm đó như màn hình cảm ứng">👆 Chạm</button>
+                        <button type="button" class="mirror-mini-btn active" id="btn-m-mode-mouse" title="Kiểu Chuột RustDesk: Vuốt di chuột · Chạm = Click · Chạm đúp giữ = Kéo · 2 ngón = Cuộn/Phải"><svg class="mt-ic" aria-hidden="true"><use href="#ic-mouse"></use></svg><span>Chuột</span></button>
+                        <button type="button" class="mirror-mini-btn" id="btn-m-mode-touch" title="Kiểu Chạm thẳng: Chạm đâu bấm đó như màn hình cảm ứng"><svg class="mt-ic" aria-hidden="true"><use href="#ic-touch"></use></svg><span>Chạm</span></button>
                     </div>
                     <div class="mirror-mbtn-bar" role="group" aria-label="Nút chuột trái giữa phải">
                         <button type="button" class="mirror-mbtn-sm" id="btn-m-lmb" title="Chuột Trái (giữ để kéo)">L</button>
@@ -998,10 +1017,10 @@
                         <button type="button" class="mirror-mbtn-sm" id="btn-m-rmb" title="Chuột Phải">R</button>
                     </div>
                     <div class="mirror-group" role="group" aria-label="Bàn phím và phím nhanh">
-                        <button type="button" class="mirror-mini-btn compact" id="btn-m-kb-quick" title="Mở / Ẩn bàn phím">⌨️</button>
-                        <button type="button" class="mirror-mini-btn tone-ok" id="btn-m-enter" title="Gửi phím Enter">✓</button>
-                        <button type="button" class="mirror-mini-btn tone-danger" id="btn-m-esc" title="Gửi phím Esc">✕</button>
-                        <button type="button" class="mirror-mini-btn compact" id="btn-m-undo" title="Hoàn tác (Ctrl+Z)">↩</button>
+                        <button type="button" class="mirror-mini-btn compact" id="btn-m-kb-quick" title="Mở / Ẩn bàn phím"><svg class="mt-ic" aria-hidden="true"><use href="#ic-keyboard"></use></svg></button>
+                        <button type="button" class="mirror-mini-btn tone-ok" id="btn-m-enter" title="Gửi phím Enter"><svg class="mt-ic" aria-hidden="true"><use href="#ic-check"></use></svg></button>
+                        <button type="button" class="mirror-mini-btn tone-danger" id="btn-m-esc" title="Gửi phím Esc"><svg class="mt-ic" aria-hidden="true"><use href="#ic-x"></use></svg></button>
+                        <button type="button" class="mirror-mini-btn compact" id="btn-m-undo" title="Hoàn tác (Ctrl+Z)"><svg class="mt-ic" aria-hidden="true"><use href="#ic-undo"></use></svg></button>
                     </div>
                 </div>
             </div>
@@ -1944,78 +1963,86 @@
         </div>
     </div>
 
-    <!-- 2-WAY LAN FILE TRANSFER MODAL (Phone <-> PC) -->
-    <div class="profile-modal" id="transfer-modal">
-        <div class="profile-modal-card transfer-modal-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-shrink:0">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
-                    <strong style="font-size:1.02rem;color:#38bdf8">🔄 Trao đổi Ảnh & File LAN</strong>
+    <!-- TRANG CHAT & TRAO ĐỔI FILE TOÀN MÀN HÌNH (Chat riêng + Nhóm chung) -->
+    <div class="profile-modal chat-page" id="transfer-modal" role="dialog" aria-modal="true" aria-label="Chat và trao đổi ảnh, file LAN">
+        <div class="chat-page-shell">
+            <header class="chat-page-hdr">
+                <button class="chat-hdr-btn" id="btn-close-transfer-modal" type="button" aria-label="Quay lại" title="Đóng trang Chat">
+                    <svg class="mt-ic" aria-hidden="true"><use href="#ic-back"></use></svg>
+                </button>
+                <div class="chat-hdr-title">
+                    <svg class="mt-ic" aria-hidden="true"><use href="#ic-chat"></use></svg>
+                    <strong>Chat &amp; Trao đổi</strong>
                     <span id="lan-peers-pill" class="lan-peers-pill" hidden></span>
                 </div>
-                <button class="icon-btn" id="btn-close-transfer-modal" type="button">✕</button>
-            </div>
-            <div id="chat-scope-tabs" class="chat-scope-tabs" role="tablist" aria-label="Chọn kênh chat">
-                <button type="button" class="chat-scope-tab active" data-chat-scope="group" role="tab" aria-selected="true">
-                    <span>🌐 Nhóm chung</span>
-                    <span id="chat-scope-badge-group" class="chat-scope-badge" hidden>0</span>
-                </button>
-                <button type="button" class="chat-scope-tab scope-pc" data-chat-scope="pc" role="tab" aria-selected="false">
-                    <span id="chat-scope-pc-label">💻 Riêng PC chính</span>
-                    <span id="chat-scope-badge-pc" class="chat-scope-badge" hidden>0</span>
-                </button>
-            </div>
-            <div id="chat-scope-hint" class="chat-scope-hint">
-                🌐 Mặc định: Tin nhắn &amp; tệp chia sẻ chung tất cả thiết bị trong LAN
-            </div>
-            <button id="btn-transfer-pick-upload" class="transfer-upload-cta" type="button">
-                <span id="transfer-upload-cta-title">📤 Chọn Ảnh / File gửi Nhóm chung</span>
-                <small id="transfer-upload-cta-sub">Đồng bộ tới PC chính &amp; máy LAN · Ảnh tự copy Clipboard PC</small>
-            </button>
-            <button id="btn-toggle-pc-files" class="transfer-pc-toggle-btn" type="button" aria-expanded="false">
-                <span>📥 File từ PC gửi xuống <span id="pc-files-count-badge" class="pc-files-count">(0)</span></span>
-                <span id="pc-files-chevron" class="pc-files-chevron">▸</span>
-            </button>
-            <div id="pc-shared-panel" class="transfer-pc-panel" hidden>
-                <div class="transfer-sec-hdr" style="margin-bottom:6px">
-                    <span style="font-size:0.74rem;opacity:0.8">Chỉ tải khi bạn bấm ⬇️ Tải</span>
-                    <button class="transfer-mini-btn" id="btn-transfer-refresh-pc" type="button">🔄 Làm mới</button>
+            </header>
+            <div class="chat-page-body">
+                <div id="chat-scope-tabs" class="chat-scope-tabs" role="tablist" aria-label="Chọn kênh chat">
+                    <button type="button" class="chat-scope-tab active" data-chat-scope="group" role="tab" aria-selected="true">
+                        <span><svg class="mt-ic" aria-hidden="true"><use href="#ic-globe"></use></svg> Nhóm chung</span>
+                        <span id="chat-scope-badge-group" class="chat-scope-badge" hidden>0</span>
+                    </button>
+                    <button type="button" class="chat-scope-tab scope-pc" data-chat-scope="pc" role="tab" aria-selected="false">
+                        <span id="chat-scope-pc-label"><svg class="mt-ic" aria-hidden="true"><use href="#ic-pc"></use></svg> Riêng PC chính</span>
+                        <span id="chat-scope-badge-pc" class="chat-scope-badge" hidden>0</span>
+                    </button>
                 </div>
-                <div id="pc-shared-list" class="transfer-file-list">
-                    <div class="transfer-empty">Bấm để xem danh sách tệp từ PC.</div>
+                <div id="chat-scope-hint" class="chat-scope-hint">
+                    <svg class="mt-ic" aria-hidden="true"><use href="#ic-globe"></use></svg> Mặc định: Tin nhắn &amp; tệp chia sẻ chung tất cả thiết bị trong LAN
+                </div>
+                <button id="btn-transfer-pick-upload" class="transfer-upload-cta" type="button">
+                    <span id="transfer-upload-cta-title"><svg class="mt-ic" aria-hidden="true"><use href="#ic-upload"></use></svg> Chọn Ảnh / File gửi Nhóm chung</span>
+                    <small id="transfer-upload-cta-sub">Đồng bộ tới PC chính &amp; máy LAN · Ảnh tự copy Clipboard PC</small>
+                </button>
+                <button id="btn-toggle-pc-files" class="transfer-pc-toggle-btn" type="button" aria-expanded="false">
+                    <span><svg class="mt-ic" aria-hidden="true"><use href="#ic-download"></use></svg> File từ PC gửi xuống <span id="pc-files-count-badge" class="pc-files-count">(0)</span></span>
+                    <span id="pc-files-chevron" class="pc-files-chevron"><svg class="mt-ic" aria-hidden="true"><use href="#ic-chevron-down"></use></svg></span>
+                </button>
+                <div id="pc-shared-panel" class="transfer-pc-panel" hidden>
+                    <div class="transfer-sec-hdr" style="margin-bottom:6px">
+                        <span style="font-size:0.74rem;opacity:0.8">Chỉ tải khi bạn bấm Tải xuống</span>
+                        <button class="transfer-mini-btn" id="btn-transfer-refresh-pc" type="button"><svg class="mt-ic" aria-hidden="true"><use href="#ic-refresh"></use></svg> Làm mới</button>
+                    </div>
+                    <div id="pc-shared-list" class="transfer-file-list">
+                        <div class="transfer-empty">Bấm để xem danh sách tệp từ PC.</div>
+                    </div>
+                </div>
+                <div class="transfer-sec-hdr" style="margin-top:6px">
+                    <span id="chat-sec-title"><svg class="mt-ic" aria-hidden="true"><use href="#ic-globe"></use></svg> Chat Nhóm chung (Tất cả thiết bị)</span>
+                    <button class="transfer-mini-btn" id="btn-chat-clear-all" type="button" title="Xóa lịch sử tab hiện tại"><svg class="mt-ic" aria-hidden="true"><use href="#ic-trash"></use></svg> Xóa lịch sử</button>
+                </div>
+                <div class="chat-history-bar">
+                    <div class="chat-search-wrap">
+                        <svg class="mt-ic" aria-hidden="true"><use href="#ic-search"></use></svg>
+                        <input id="inp-chat-search" class="chat-search-input" type="search" placeholder="Tìm tin nhắn, file..." autocomplete="off" />
+                    </div>
+                    <button type="button" class="chat-filter-pill active" data-chat-filter="all">Tất cả</button>
+                    <button type="button" class="chat-filter-pill" data-chat-filter="file">Tệp</button>
+                    <button type="button" class="chat-filter-pill" data-chat-filter="link">Link</button>
+                </div>
+                <div id="transfer-emoji-strip" class="transfer-emoji-strip" hidden>
+                    <button type="button" class="emoji-chip" data-emoji="😀">😀</button>
+                    <button type="button" class="emoji-chip" data-emoji="😂">😂</button>
+                    <button type="button" class="emoji-chip" data-emoji="❤️">❤️</button>
+                    <button type="button" class="emoji-chip" data-emoji="👍">👍</button>
+                    <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
+                    <button type="button" class="emoji-chip" data-emoji="🎉">🎉</button>
+                    <button type="button" class="emoji-chip" data-emoji="😍">😍</button>
+                    <button type="button" class="emoji-chip" data-emoji="🙏">🙏</button>
+                    <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
+                    <button type="button" class="emoji-chip" data-emoji="📌">📌</button>
+                    <button type="button" class="emoji-chip" data-emoji="🚀">🚀</button>
+                    <button type="button" class="emoji-chip" data-emoji="💡">💡</button>
+                </div>
+                <div id="pc-notes-list" class="transfer-file-list transfer-chat-list chat-messages-scroll">
+                    <div class="transfer-empty">Chưa có tin nhắn hay link nào.</div>
                 </div>
             </div>
-            <div class="transfer-sec-hdr" style="margin-top:10px">
-                <span id="chat-sec-title">🌐 Chat Nhóm chung (Tất cả thiết bị)</span>
-                <button class="transfer-mini-btn" id="btn-chat-clear-all" type="button" title="Xóa lịch sử tab hiện tại">🗑️ Xóa lịch sử</button>
-            </div>
-            <div class="chat-history-bar">
-                <input id="inp-chat-search" class="chat-search-input" type="search" placeholder="🔍 Tìm tin nhắn, file..." autocomplete="off" />
-                <button type="button" class="chat-filter-pill active" data-chat-filter="all">Tất cả</button>
-                <button type="button" class="chat-filter-pill" data-chat-filter="file">Tệp</button>
-                <button type="button" class="chat-filter-pill" data-chat-filter="link">Link</button>
-            </div>
-            <div id="transfer-emoji-strip" class="transfer-emoji-strip" hidden>
-                <button type="button" class="emoji-chip" data-emoji="😀">😀</button>
-                <button type="button" class="emoji-chip" data-emoji="😂">😂</button>
-                <button type="button" class="emoji-chip" data-emoji="❤️">❤️</button>
-                <button type="button" class="emoji-chip" data-emoji="👍">👍</button>
-                <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
-                <button type="button" class="emoji-chip" data-emoji="🎉">🎉</button>
-                <button type="button" class="emoji-chip" data-emoji="😍">😍</button>
-                <button type="button" class="emoji-chip" data-emoji="🙏">🙏</button>
-                <button type="button" class="emoji-chip" data-emoji="✅">✅</button>
-                <button type="button" class="emoji-chip" data-emoji="📌">📌</button>
-                <button type="button" class="emoji-chip" data-emoji="🚀">🚀</button>
-                <button type="button" class="emoji-chip" data-emoji="💡">💡</button>
-            </div>
-            <div id="pc-notes-list" class="transfer-file-list transfer-chat-list" style="max-height:34vh">
-                <div class="transfer-empty">Chưa có tin nhắn hay link nào.</div>
-            </div>
-            <div id="transfer-note-bar" class="transfer-note-bar" style="margin-top:8px;margin-bottom:0">
-                <button id="btn-transfer-chat-file" class="transfer-mini-btn" type="button" title="Chọn Ảnh/File gửi vào Nhóm chung">📎</button>
-                <button id="btn-transfer-emoji-toggle" class="transfer-mini-btn" type="button" title="Chọn Emoji">😊</button>
-                <input id="inp-transfer-note" class="transfer-note-input" type="text" placeholder="🌐 Nhắn vào Nhóm chung (tất cả thiết bị)..." autocomplete="off" />
-                <button id="btn-transfer-send-note" class="transfer-note-send" type="button" title="Gửi">↑</button>
+            <div id="transfer-note-bar" class="transfer-note-bar chat-composer">
+                <button id="btn-transfer-chat-file" class="transfer-mini-btn" type="button" title="Chọn Ảnh/File gửi vào Nhóm chung"><svg class="mt-ic" aria-hidden="true"><use href="#ic-paperclip"></use></svg></button>
+                <button id="btn-transfer-emoji-toggle" class="transfer-mini-btn" type="button" title="Chọn Emoji"><svg class="mt-ic" aria-hidden="true"><use href="#ic-smile"></use></svg></button>
+                <input id="inp-transfer-note" class="transfer-note-input" type="text" placeholder="Nhắn vào Nhóm chung (tất cả thiết bị)..." autocomplete="off" />
+                <button id="btn-transfer-send-note" class="transfer-note-send" type="button" title="Gửi" aria-label="Gửi"><svg class="mt-ic" aria-hidden="true"><use href="#ic-send"></use></svg></button>
             </div>
         </div>
     </div>
@@ -2023,7 +2050,7 @@
     <div id="mt-standby-overlay" class="mt-standby-overlay" hidden aria-hidden="true"></div>
     <script src="network.js"></script><script src="native-socket.js"></script><script src="session.js"></script><script src="local-bridge.js"></script>
     <script src="static/standby_screen.js?v=10"></script>
-    <script src="static/app.js?v=111"></script>
+    <script src="static/app.js?v=112"></script>
     <script src="tools.js"></script>
 </body>
 </html>
