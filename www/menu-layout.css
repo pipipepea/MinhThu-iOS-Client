@@ -1,0 +1,14 @@
+.hdr-row-1{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:12px}
+.hdr-brand{flex:1;min-width:0;display:flex;flex-wrap:wrap}
+.hdr-brand h1{white-space:normal;overflow-wrap:anywhere;margin:0}
+.hdr-actions{flex:0 0 auto!important;width:auto!important}
+#open-settings{width:44px;height:44px;font-size:24px}
+.settings-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
+#settings-panel .settings-action{width:100%;text-align:left;white-space:normal}
+#settings-panel .hw-bar{position:static!important;display:flex;flex-direction:column;gap:12px;padding:12px!important;border-radius:14px}
+#settings-panel .hw-btns{display:flex;flex-wrap:wrap;gap:8px}
+#settings-panel .hw-icon-btn{width:auto!important;font-size:14px;padding:10px}
+#settings-panel .hdr-row-2{display:flex;flex-wrap:wrap;gap:16px;margin-top:20px}
+#settings-panel .hw-diag{white-space:normal;overflow-wrap:anywhere}
+.shell{padding-bottom:env(safe-area-inset-bottom)!important}
+@media(max-width:420px){.hdr-brand h1{font-size:21px}.settings-actions{grid-template-columns:1fr}}

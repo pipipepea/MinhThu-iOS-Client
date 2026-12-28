@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>3D Mouse Touchpad Pro — CAD Controller</title>
+    <style>
+      #mirror-pc-cursor, #mirror-vcursor {
+        width: 16px !important; height: 16px !important;
+        transform: none !important; margin: 0 !important;
+        background: transparent !important; border: 0 !important;
+        border-radius: 0 !important; box-shadow: none !important;
+        filter: none !important; pointer-events: none !important;
+      }
+      #mirror-pc-cursor svg, #mirror-vcursor .mvc-ring, #mirror-vcursor .mvc-dot { display: none !important; }
+      #mirror-pc-cursor::after, #mirror-vcursor::after {
+        content: ''; position: absolute; left: 0; top: 0;
+        width: 12px; height: 12px; box-sizing: border-box;
+        border-top: 2px solid #7de9ff; border-left: 2px solid #7de9ff;
+        filter: drop-shadow(0 0 2px #38bdf8);
+      }
+    </style>
     <link rel="stylesheet" href="static/app.css?v=111">
     <link rel="stylesheet" href="static/standby_screen.css?v=10">
     <link rel="stylesheet" href="tools.css">

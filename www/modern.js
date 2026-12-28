@@ -1,5 +1,35 @@
 (() => {
   const panel = document.getElementById('settings-panel');
+  const menu = document.getElementById('open-settings');
+  menu.textContent = '☰';
+  menu.setAttribute('aria-label', 'Menu và cài đặt');
+  menu.setAttribute('aria-haspopup', 'dialog');
+  const actions = document.createElement('div');
+  actions.className = 'settings-actions';
+  for (const [id, title] of [['btn-hdr-qr', 'Quét QR kết nối'], ['btn-hdr-add', 'Thêm máy tính'], ['btn-refresh-all', 'Dò lại máy tính'], ['btn-hdr-about', 'Thông tin ứng dụng']]) {
+    const button = document.getElementById(id);
+    if (!button) continue;
+    button.textContent = title;
+    button.className = 'settings-action';
+    button.addEventListener('click', () => panel.close());
+    actions.append(button);
+  }
+  panel.insertBefore(actions, panel.children[1]);
+  const hardware = document.querySelector('.hw-bar');
+  if (hardware) {
+    const section = document.createElement('section');
+    section.className = 'settings-hardware';
+    const title = document.createElement('h3');
+    title.textContent = 'Kiểm tra phần cứng';
+    section.append(title, hardware);
+    panel.append(section);
+    for (const [id, text] of [['btn-test-haptic','Thử rung'], ['btn-test-motion','Cảm biến'], ['btn-test-speech','Mic tiếng Việt'], ['btn-open-standby-offline','Màn hình chờ']]) {
+      const button = document.getElementById(id);
+      if (button) button.textContent = text;
+    }
+  }
+  const auto = document.querySelector('.hdr-row-2');
+  if (auto) panel.append(auto);
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem('mt-launcher-ui') || '{}') || {}; } catch (_) {}
   const appearance = document.getElementById('appearance');
